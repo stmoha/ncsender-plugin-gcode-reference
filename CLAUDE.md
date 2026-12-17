@@ -65,17 +65,33 @@ commands: README › Development.
     screenshots as a gallery (`.github/scripts/announce-discord.sh`; set
     `DRY_RUN=1` to print the post instead of sending it).
   - To re-post: `gh api -X POST repos/stmoha/ncsender-plugin-gcode-reference/actions/workflows/announce-discord.yml/dispatches -f ref=main -f 'inputs[tag]=vX.Y.Z'`.
-- Registry (`siganberg/ncSender.plugins-registry`): updates come from GitHub
-  releases through the manifest's `repository` field, so the listing's version
-  text is cosmetic. To refresh it, push a branch to the `stmoha` fork and give
-  him a compare link.
+- Registry (`siganberg/ncSender.plugins-registry`), as of Dec 2026: a bot there
+  finds each new GitHub release within the hour, reads the code and either
+  approves it or holds it for a person. `approved.json` pins the approved ZIP by
+  SHA-256, and ncSender only offers a listed plugin that exact file. So:
+  - Nothing to submit after a release, and the listing's version follows by
+    itself. Until the bot approves, users (and the Radxa) keep what they have.
+  - Never replace the ZIP of a published release; make a new release.
+  - The bot holds code it can't read or that uses `eval` / `new Function`, loads
+    code from the internet, or moves the machine without the user asking
+    (`CONTRIBUTING.md` there). Check `approved.json` and `held.json` after a
+    release to see which happened.
 - Commit as `Claude <noreply@anthropic.com>`, not as Stefan.
 
 ## Pushing a test build to ncSender
 ncSender runs on a Linux Radxa on Stefan's network, not on his laptop (the
 laptop has an older ncSender install that is usually not running). A cloud
-session can't reach his network, so the install goes through his Windows laptop
-with the Desktop Commander connector. It worked this way for 2.2.0-test2.
+session can't reach his network.
+
+**Without the laptop:** ncSender's Plugins tab has **Install from URL**, and it
+takes any ZIP with a `manifest.json` inside, in any folder. Give Stefan
+`https://github.com/stmoha/ncsender-plugin-gcode-reference/archive/<sha>.zip`
+for the pushed commit; he pastes it there (on the kiosk, or in ncSender opened
+in a phone browser on his network) and presses Ctrl+F5. That archive also holds
+the test and docs folders, which do no harm.
+
+**Through the laptop** (Desktop Commander connector; it worked this way for
+2.2.0, but the link has to be started by hand and was offline for weeks):
 1. Push the branch first; the laptop takes the build from GitHub.
 2. `list_devices`: the laptop must be **Online**. If it is Offline (or calls
    start failing), ask Stefan to run **`DesktopCommander-Remote.cmd`** on the
