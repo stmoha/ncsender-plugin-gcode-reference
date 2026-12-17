@@ -105,6 +105,17 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
   check('$60 renamed', /End program actions/.test(r.head) && /Restore G54/.test(r.detail), r.head);
   r = await lookup(p, '$ESH');
   check('$ESH alias -> $ES', r.first === '$ES', r.first);
+  // 2.2.1: wireless accessory and plugin output lines, updated settings
+  r = await lookup(p, 'dongle');
+  check('search dongle finds both accessory entries', r.codes.includes('(DONGLE)') && r.codes.includes('(DONGLE_WAIT)'), r.codes.join(','));
+  r = await lookup(p, '(DONGLE_END)');
+  check('(DONGLE_END) alias -> wait entry, handled by ncSender', r.first === '(DONGLE_WAIT)' && !/not on this controller/i.test(r.head) && /only sees a comment/.test(r.detail), r.first);
+  r = await lookup(p, '$772');
+  check('$772 says what its two options are', /Keep new position \(0\)/.test(r.detail) && /Update G92 on spindle change \(1\)/.test(r.detail), r.detail.slice(0, 300));
+  r = await lookup(p, '$9');
+  check('$9 lists all four PWM options', r.first === '$9' && /Disable laser mode capability \(4\)/.test(r.detail) && /Enable ramping \(8\)/.test(r.detail), r.detail.slice(0, 400));
+  r = await lookup(p, 'G83');
+  check('G83 notes the peck pause is gone', r.first === 'G83' && /no longer pause/.test(r.detail), r.detail.slice(-300));
   await p.fill('#gref-search', ''); await p.evaluate(() => grefSetCategory('params')); await p.waitForTimeout(100);
   const paramCodes = await p.evaluate(() => Array.from(document.querySelectorAll('.gref-card')).map(c => c.getAttribute('data-code')));
   check('Parameters category lists grblHAL and plugin parameters', paramCodes.length >= 28 && paramCodes.includes('#<_mist>') && paramCodes.includes('#5399') && paramCodes.includes('#<_nc_ref_tlo>'), paramCodes.join(','));
@@ -212,7 +223,8 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
   const lines2 = ['(MSG, TOOL_CHANGE_START 7)', '(MSG, ZERO_KEEP_START T3)', '(MSG, PLUGIN_RAPIDCHANGEATC:MANUAL_LOAD_TOOL_3)', '(GATE_ABORT)',
                   '#<_nc_last_tlo> = [#5063 + #<_cur_wcs_z_ofs>]', '$keepout_off G53 G0 X-412.5 Y-38', '$PARK', '$#=_tool_offset',
                   'M66 P0 L3 Q2', 'o100 IF [#5399 EQ -1]', '(MSG, Roughing done)', '#1=[1 / #<_homed_state>] (SBT stop: home the machine first)', 'G42.1 D6.35',
-                  '#<_cur_wcs_z_ofs> = #[#<_ofs_idx>]', 'G43.1 Z[#<_nc_last_tlo>]', 'G10 L2 P[#5220] Z[#<_cur_wcs_z_ofs> - #<_nc_ref_tlo>]', 'G[#<return_units>]', 'o7101 IF [#<_nc_lib_ok>]', 'o200 IF [#<_spindle_on> EQ 1 AND #<_coord_system> NE 540]'];
+                  '#<_cur_wcs_z_ofs> = #[#<_ofs_idx>]', 'G43.1 Z[#<_nc_last_tlo>]', 'G10 L2 P[#5220] Z[#<_cur_wcs_z_ofs> - #<_nc_ref_tlo>]', 'G[#<return_units>]', 'o7101 IF [#<_nc_lib_ok>]', 'o200 IF [#<_spindle_on> EQ 1 AND #<_coord_system> NE 540]',
+                  '(DONGLE:xio:out 2 1)', '(DONGLE_WAIT:autodustboot:pos=0:2:5)', '(DONGLE_ELSE)', '(PLUGIN:com.community.shellydustextractor:out dust 1)'];
   p = await open('grblhal_offline', wrap(buildDialogHTML({ initialTab: 'explain', initialExplain: lines2.join('\n') })));
   await p.waitForTimeout(300);
   const ex2 = await p.evaluate(() => Array.from(document.querySelectorAll('.gref-exline')).map(el => el.textContent));
@@ -236,6 +248,10 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
   check('explain2: G[expression]', /G-code - its number is worked out/.test(M(16)) && /Units and Override to Put Back/.test(M(16)), M(16).slice(0, 300));
   check('explain2: IF is not taken for a word', !/worked out by the expression/.test(M(17)), M(17).slice(0, 300));
   check('explain2: spindle and mode parameters', /Spindle State/.test(M(18)) && /Active Modes as Numbers/.test(M(18)), M(18).slice(0, 300));
+  check('explain2: accessory message', /Message to a Wireless Accessory/.test(M(19)) && /to xio: "out 2 1"/.test(M(19)), M(19).slice(0, 300));
+  check('explain2: accessory wait', /Wait for a Wireless Accessory/.test(M(20)) && /waits up to 5 s for autodustboot to report pos = 0 \(give or take 2\)/.test(M(20)), M(20).slice(0, 300));
+  check('explain2: (DONGLE_ELSE) marker', /Wait for a Wireless Accessory/.test(M(21)), M(21).slice(0, 200));
+  check('explain2: plugin output', /Switch a Plugin.s Output/.test(M(22)) && /output "dust" of com\.community\.shellydustextractor on/.test(M(22)), M(22).slice(0, 300));
   check('explain2: nothing flagged on grblHAL', !ex2.some(t => /can.t run|not valid G-code/.test(t)), ex2.filter(t => /can.t run|not valid/.test(t)).join(' || ').slice(0, 300));
   await p.screenshot({ path: require('path').join(OUT, 'hal-explain-markers.png'), fullPage: false });
   check('explain: no page errors', p._errors.length === 0, p._errors.join(' | '));

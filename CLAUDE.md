@@ -201,10 +201,12 @@ committed. Never edit them; rebuild after every source change.
 
 ## Open items
 - **Database check, each update:** compare the database with ncSender's source,
-  every plugin repo in the registry and grblHAL core. Last done for 2.2.0
-  (18 Nov 2026) against ncSender v2.0.228 (the same commit as `main`), the 23
-  other registry plugins as of that day, grblHAL build 20261117, and FluidNC
-  `main` at d299736 (release v4.1.1).
+  every plugin repo in the registry and grblHAL core. Last done for 2.2.1
+  (17 Dec 2026, from the weekly run of 14 Dec, each finding checked again in
+  source) against ncSender v2.0.265 (`main` at 5279176), the 30 other registry
+  plugins as of that day, grblHAL build 20261215 (core bf39ad2, `Plugins_spindle`
+  0b6b8de), FluidNC `main` at b225708 (release still v4.1.1) and the Sienci ATCi
+  plugin at 2cc8fa7.
   - All of them are public, so `git clone --depth 1` works without attaching them.
   - ncSender: `src/NcSender.Server/CommandProcessor/` and
     `src/NcSender.Core/Utils/GcodePatterns.cs` (its own `$` commands),
@@ -230,6 +232,11 @@ committed. Never edit them; rebuild after every source change.
     and the grblHAL community docs page answered 404 on 18 Nov 2026; read both
     from their git repos (`siganberg/ncSender.manual`, `petervanderwalt/grblhal_docs`).
     The Grbl wiki is a git repo too (`gnea/grbl.wiki.git`).
+  - ncSender's comment lines that do something are `GCODE_DB` entries in the
+    `plugin` category: `(DONGLE)`, `(DONGLE_WAIT)` and `(PLUGIN)`, matched in
+    `explainLine`. What each wireless accessory understands after
+    `(DONGLE:<name>:` is the device's own protocol and is not listed. The
+    database has no error-code list, so grblHAL's error 93 is a tip on `(MSG)`.
   - Left out on purpose: `$702` (cutter compensation options), `$721` (MPG port)
     and `$474`/`$475` are ids reserved in `settings.h` with no setting behind them
     yet. About 200 older firmware-plugin settings (WiFi, Bluetooth, plasma THC,
@@ -240,7 +247,11 @@ committed. Never edit them; rebuild after every source change.
   in the `ncsender-plugin-gcode-reference` cloud environment (which allows the
   three documentation hosts).
   With findings it prepares a branch, screenshots and a test ZIP and alerts
-  Stefan; it never merges, releases or installs. When a check's changes are
+  Stefan; it never merges, releases or installs. It has no push access (a
+  task created from a session can't be given the repo), so its report leads
+  with "could not be pushed"; that is expected. Its commit stays in its own
+  session: read its report from this repo's main session (`list_triggers`,
+  then `list_events` on the run's session) and redo the changes there. When a check's changes are
   merged, keep the "Last done" record above current so the next run starts
   from it.
 - Asked of Francis (siganberg) for the plugin API: right-click actions on

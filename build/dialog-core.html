@@ -627,7 +627,8 @@
       // except the ones that do something: (MSG, ...), (PRINT, ...),
       // (DEBUG, ...), ncSender's (MSG, NCSENDER_PAUSE: title | text), and
       // the markers ncSender and its tool-changer plugins write: tool
-      // change start/finish, zero keep, plugin prompts, gate abort blocks
+      // change start/finish, zero keep, plugin prompts, gate abort blocks,
+      // and ncSender's (DONGLE:...), (DONGLE_WAIT:...) and (PLUGIN:...:out ...)
       work = work.replace(/\(([^)]*)\)/g, function (mm, inner) {
         var ce = null, extra = '';
         var pause = inner.match(/^\s*MSG\s*,?\s*:?\s*NCSENDER_PAUSE\b\s*:?\s*(.*)$/i);
@@ -645,6 +646,22 @@
           ce = CODEMAP['(MSG, PLUGIN_...)'];
         } else if (/^\s*GATE_(ABORT_OFFERED|ABORT|END)\s*$/i.test(inner)) {
           ce = CODEMAP['(GATE_ABORT)'];
+        } else if (/^\s*DONGLE_WAIT\s*:/i.test(inner) || /^\s*DONGLE_(ELSE|END)\s*$/i.test(inner)) {
+          // ncSender: hold until a wireless accessory reports a value
+          ce = CODEMAP['(DONGLE_WAIT)'];
+          var dw = inner.match(/^\s*DONGLE_WAIT\s*:\s*([^:]+):([^=:]+)=([^:]+):([^:]+):([^:]+)(:\s*else\s*)?$/i);
+          if (dw) extra = ' - waits up to ' + dw[5].trim() + ' s for ' + dw[1].trim() + ' to report ' + dw[2].trim() + ' = ' + dw[3].trim() +
+                          (dw[4].trim() !== '0' ? ' (give or take ' + dw[4].trim() + ')' : '') + (dw[6] ? '; the lines up to (DONGLE_END) run if it does not' : '');
+        } else if (/^\s*DONGLE\s*:/i.test(inner)) {
+          // ncSender: a message to a wireless accessory
+          ce = CODEMAP['(DONGLE)'];
+          var dg = inner.match(/^\s*DONGLE\s*:\s*([^:]+):(.+)$/i);
+          if (dg) extra = ' - to ' + dg[1].trim() + ': "' + dg[2].trim() + '"';
+        } else if (/^\s*PLUGIN\s*:[^:]+:\s*out\s/i.test(inner)) {
+          // ncSender: an output a plugin provides
+          ce = CODEMAP['(PLUGIN)'];
+          var po = inner.match(/^\s*PLUGIN\s*:\s*([^:]+):\s*out\s+(\S+)\s+([01])\s*$/i);
+          if (po) extra = ' - output "' + po[2] + '" of ' + po[1].trim() + (po[3] === '1' ? ' on' : ' off');
         } else if (/^\s*MSG\s*[,:]/i.test(inner)) {
           ce = CODEMAP['(MSG)'];
         } else if (/^\s*(PRINT|DEBUG)\s*,/i.test(inner)) {

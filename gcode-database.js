@@ -856,7 +856,7 @@ export const GCODE_DB = [
    "F": "Feed rate"
   },
   "example": "G83 Z-25 R2 Q5 F120",
-  "tips": "Use for holes deeper than ~3x drill diameter.",
+  "tips": "Use for holes deeper than ~3x drill diameter. grblHAL builds from 20261123 no longer pause for 0.25 s at the bottom of every peck, so deep holes drill a little faster than before.",
   "keywords": [
    "peck",
    "deep hole",
@@ -880,7 +880,7 @@ export const GCODE_DB = [
    "F": "Feed rate"
   },
   "example": "G73 Z-15 R2 Q4 F150",
-  "tips": "Retract amount per peck comes from setting $28.",
+  "tips": "Retract amount per peck comes from setting $28. grblHAL builds from 20261123 no longer pause for 0.25 s at the bottom of every peck, so deep holes drill a little faster than before.",
   "keywords": [
    "peck",
    "chip break",
@@ -1953,7 +1953,7 @@ export const GCODE_DB = [
    "P": "1 = enforce the keepout zone, 0 = stop enforcing it"
   },
   "example": "M960 P0   (keepout off - entering the rack)\n(... tool change moves ...)\nM960 P1   (keepout back on)",
-  "tips": "Sienci ATCi builds before January 2026 used M810 for this. The Pneumatic ATC plugin (Sienci profile) adds M960 P0 / P1 around its rack moves automatically, and with $683 \"Monitor TC Macro\" on the firmware drops the zone during its own tool change macro. If the spindle ends up inside the zone, turn enforcement off before jogging out.",
+  "tips": "Sienci ATCi builds before January 2026 used M810 for this. The Pneumatic ATC plugin (Sienci profile) adds M960 P0 / P1 around its rack moves automatically, and with $683 \"Monitor TC Macro\" on the firmware drops the zone during its own tool change macro. If the spindle ends up inside the zone, turn enforcement off before jogging out. The plugin's November 2026 version also runs on the SLB-Lite.",
   "keywords": [
    "sienci",
    "atc",
@@ -2218,7 +2218,7 @@ export const GCODE_DB = [
   "syntax": "(MSG, <text>)",
   "params": {},
   "example": "(MSG, Roughing pass done - check the stock)",
-  "tips": "A message doesn't stop anything. To wait for the operator, follow it with M0 - or use the NCSENDER_PAUSE form to get a dialog with Continue and Abort buttons.",
+  "tips": "A message doesn't stop anything. To wait for the operator, follow it with M0 - or use the NCSENDER_PAUSE form to get a dialog with Continue and Abort buttons. From grblHAL build 20261129 every comment has to be well formed: a second ( inside a comment, a ) with no ( before it, or a comment that is never closed stops the line with error 93 (Bad comment).",
   "keywords": [
    "msg",
    "message",
@@ -2370,6 +2370,79 @@ export const GCODE_DB = [
    "marker",
    "dialog",
    "soft reset"
+  ]
+ },
+ {
+  "code": "(DONGLE)",
+  "aliases": [],
+  "name": "Message to a Wireless Accessory (ncSender)",
+  "category": "plugin",
+  "modal": null,
+  "desc": "Sends a message to one of ncSender's wireless accessories - the dust boot (autodustboot), the Wireless I/O box (xio), RapidChangeATC Air (ncrapidchange) - through the Wireless USB dongle, at the moment this line is sent. The first word is the accessory and the rest is the message it understands. The controller itself only sees a comment. ncSender writes these lines for you when you set up a wireless output or switch; they also work in a macro or a program.",
+  "syntax": "(DONGLE:<accessory>:<message>)",
+  "params": {},
+  "example": "(DONGLE:xio:out 2 1)   (Wireless I/O: output 2 on)\n(DONGLE:autodustboot:goto:0)   (dust boot: retract)",
+  "tips": "The message goes out when ncSender sends the line, which can be before the machine has finished the moves ahead of it. Put G4 P0 on the line before to wait for those moves first. What each accessory understands is its own; the two examples are the common ones.",
+  "keywords": [
+   "dongle",
+   "wireless",
+   "accessory",
+   "dust boot",
+   "wireless i/o",
+   "xio",
+   "output",
+   "relay",
+   "rapidchange air",
+   "ncsender"
+  ]
+ },
+ {
+  "code": "(DONGLE_WAIT)",
+  "aliases": [
+   "(DONGLE_ELSE)",
+   "(DONGLE_END)"
+  ],
+  "name": "Wait for a Wireless Accessory (ncSender)",
+  "category": "plugin",
+  "modal": null,
+  "desc": "Holds the program at this line until a wireless accessory reports a value - until the dust boot says it has reached its position, for example - instead of guessing with a fixed pause. It waits for the named reading to come within the tolerance of the target, for the number of seconds given (30 at most). If the accessory never gets there, ncSender pauses with a \"not responding\" dialog where you can Continue or Abort. With else as a fifth part, the lines between (DONGLE_ELSE) and (DONGLE_END) run instead when the wait fails, and are skipped when it succeeds.",
+  "syntax": "(DONGLE_WAIT:<accessory>:<reading>=<target>:<tolerance>:<seconds>)\n(DONGLE_WAIT:<accessory>:<reading>=<target>:<tolerance>:<seconds>:else) ... (DONGLE_ELSE) ... (DONGLE_END)",
+  "params": {},
+  "example": "(DONGLE:autodustboot:goto:0)\n(DONGLE_WAIT:autodustboot:pos=0:2:5)   (wait up to 5 s for position 0, give or take 2)",
+  "tips": "Written by ncSender and its plugins after a (DONGLE:...) message; you rarely type one yourself. The controller only sees a comment.",
+  "keywords": [
+   "dongle",
+   "wait",
+   "wireless",
+   "accessory",
+   "dust boot",
+   "sensor",
+   "timeout",
+   "ncsender"
+  ]
+ },
+ {
+  "code": "(PLUGIN)",
+  "aliases": [],
+  "name": "Switch a Plugin's Output (ncSender)",
+  "category": "plugin",
+  "modal": null,
+  "desc": "Switches an output that a plugin adds to ncSender - a Wi-Fi relay or smart plug for the dust collector or vacuum, say - on (1) or off (0). These are not controller pins: the plugin does the switching and the controller only sees a comment. ncSender writes the line for you when you put such an output on an Auxiliary Output switch; it also works in a macro or a program.",
+  "syntax": "(PLUGIN:<plugin id>:out <output id> <0|1>)",
+  "params": {},
+  "example": "(PLUGIN:com.community.shellydustextractor:out dust 1)   (dust collector on)\n(... cut ...)\n(PLUGIN:com.community.shellydustextractor:out dust 0)",
+  "tips": "The switch happens when ncSender sends the line - put G4 P0 on the line before to wait for the machine to finish its moves first. Needs ncSender 2.0.246 or later and a plugin that provides outputs, such as Shelly Dust & Vacuum or HA Devices.",
+  "keywords": [
+   "plugin output",
+   "relay",
+   "smart plug",
+   "wifi",
+   "dust collector",
+   "vacuum",
+   "shelly",
+   "home assistant",
+   "switch",
+   "ncsender"
   ]
  },
  {
@@ -3228,7 +3301,8 @@ export const SETTINGS_DB = [
    "signal",
    "spindle",
    "stepper"
-  ]
+  ],
+  "tips": "Four options, added together: Enable (1), RPM controls spindle enable signal (2), Disable laser mode capability (4), Enable ramping (8). Firmware built for more than one spindle adds Ignore on/off delays (16). From grblHAL build 20261202, \"Disable laser mode capability\" also decides whether the laser offset ($770 / $771) applies to this output: tick it for an output that is not a laser."
  },
  {
   "code": "$10",
@@ -3266,7 +3340,8 @@ export const SETTINGS_DB = [
   "keywords": [
    "inches",
    "report"
-  ]
+  ],
+  "tips": "With grblHAL, ncSender 2.0.253 and later turns the inch reports back into mm itself, so its readouts stay right with $13=1 and your setting is left alone."
  },
  {
   "code": "$14",
@@ -5586,7 +5661,7 @@ export const SETTINGS_DB = [
    "atc",
    "enable"
   ],
-  "tips": "M960 P0 / P1 turns enforcement off and on at run time without changing this setting. ncSender plugins such as QuickCut (surfacing) read the zone to work around it."
+  "tips": "M960 P0 / P1 turns enforcement off and on at run time without changing this setting. ncSender plugins such as QuickCut (surfacing) read the zone to work around it. On the SLB-Lite the rack sensor is read through the board's input expander (input 0) instead of Aux Input 7."
  },
  {
   "code": "$684",
@@ -5685,7 +5760,8 @@ export const SETTINGS_DB = [
    "pwm",
    "pwm2",
    "spindle"
-  ]
+  ],
+  "tips": "Four options, added together: Enable (1), RPM controls spindle enable signal (2), Disable laser mode capability (4), Enable ramping (8). Firmware built for more than one spindle adds Ignore on/off delays (16). From grblHAL build 20261202, \"Disable laser mode capability\" also decides whether the laser offset ($770 / $771) applies to this output: tick it for an output that is not a laser."
  },
  {
   "code": "$716",
@@ -6124,7 +6200,7 @@ export const SETTINGS_DB = [
    "offset",
    "pwm"
   ],
-  "tips": "Moved here in Main_grblHAL firmware - older SLB 5.0.x used $741."
+  "tips": "Moved here in Main_grblHAL firmware - older SLB 5.0.x used $741. From grblHAL build 20261202 the shift happens when you switch between a laser and a non-laser spindle, whichever of the two is the default (it goes the opposite way when the laser is the default). Switching between two outputs that can both be lasers moves nothing - if one of them is not a laser, tick \"Disable laser mode capability\" for it in $9 or $709."
  },
  {
   "code": "$771",
@@ -6136,12 +6212,12 @@ export const SETTINGS_DB = [
    "offset",
    "pwm"
   ],
-  "tips": "Moved here in Main_grblHAL firmware - older SLB 5.0.x used $742."
+  "tips": "Moved here in Main_grblHAL firmware - older SLB 5.0.x used $742. When the shift is applied changed in grblHAL build 20261202 - see $770."
  },
  {
   "code": "$772",
   "name": "Laser offset options",
-  "desc": "Options controlling how the laser/spindle XY offset ($770/$771) is applied.",
+  "desc": "What happens to your work position when the laser offset ($770 / $771) is applied on a switch between spindle and laser. Keep new position (0): the machine shifts by the offset and the work position readout changes with it. Update G92 on spindle change (1): a G92 offset is adjusted as well, so the work position reads the same for both and a file lines up under either.",
   "keywords": [
    "laser",
    "offset",
@@ -6291,6 +6367,7 @@ const FLUIDNC_ONLY = { grblhal: no('FluidNC only.'), grbl: no('FluidNC only.'), 
 const HAL_ONLY = BOTH(no('grblHAL only.'));
 const NCS_ALL = (note) => ({ grblhal: ncs(note), grbl: ncs(note), fluidnc: ncs(note) });
 const NCS_OWN = NCS_ALL('ncSender acts on this line itself; it is never sent to the controller.');
+const NCS_COMMENT = NCS_ALL('ncSender acts on this line itself; the controller only sees a comment.');
 // # parameters: grblHAL has them all; on classic Grbl ncSender works the
 // ones it knows out itself, and FluidNC has its own list.
 const GRBL_PARAM = ncs('Grbl has no parameters - ncSender works the value out itself and sends plain numbers.');
@@ -6368,7 +6445,7 @@ export const CONTROLLER_SUPPORT = {
   'M42': BOTH(HAL_PLUGIN), 'M104': BOTH(HAL_PLUGIN), 'M106': BOTH(HAL_PLUGIN), 'M114': BOTH(HAL_PLUGIN),
   'M122': BOTH(HAL_PLUGIN), 'M150': BOTH(HAL_PLUGIN), 'M220': BOTH(HAL_PLUGIN), 'M280': BOTH(HAL_PLUGIN),
   'M400': BOTH(HAL_PLUGIN),
-  'M960': { grblhal: part('Sienci SLB / SLB-EXT firmware with the ATCi plugin only.'), grbl: HAL_PLUGIN, fluidnc: HAL_PLUGIN },
+  'M960': { grblhal: part('Sienci firmware with the ATCi plugin only: SLB and SLB-EXT, and the SLB-Lite from the plugin\'s November 2026 version.'), grbl: HAL_PLUGIN, fluidnc: HAL_PLUGIN },
   // ---- ncSender plugin commands ----
   '$TLS': { grblhal: PLUG, grbl: PLUG, fluidnc: PLUG },
   '$SLOT1': { grblhal: PLUG, grbl: PLUG, fluidnc: PLUG },
@@ -6384,6 +6461,7 @@ export const CONTROLLER_SUPPORT = {
   'NCSENDER_PAUSE': BOTH(Y),
   'TOOL_CHANGE_START': BOTH(Y), 'ZERO_KEEP_START': BOTH(Y), '(MSG, PLUGIN_...)': BOTH(Y),
   '(GATE_ABORT)': NCS_OWN,
+  '(DONGLE)': NCS_COMMENT, '(DONGLE_WAIT)': NCS_COMMENT, '(PLUGIN)': NCS_COMMENT,
   '(MSG)': { grbl: ncs('Grbl ignores comments; ncSender reports the message for you.'), fluidnc: Y },
   '(PRINT)': { grbl: no('Ignored - Grbl 1.1 has no parameters.'), fluidnc: Y },
 
@@ -6475,7 +6553,7 @@ export const SETTING_NOTES = {
            fluidnc: 'Same two options as Grbl 1.1 (1 = MPos, 2 = buffer state). A real FluidNC setting ($Report/Status), so $10= works.' },
   '$11': { grbl: GRBL_SAME, fluidnc: FNC_YAML('junction_deviation_mm') },
   '$12': { grbl: GRBL_SAME, fluidnc: FNC_YAML('arc_tolerance_mm') },
-  '$13': { grbl: 'Same on/off switch on Grbl 1.1. ncSender converts inch reports back to mm for you.', fluidnc: '$13=1 / $13=0 switches inch reporting, as on Grbl.' },
+  '$13': { grbl: 'Same on/off switch on Grbl 1.1. ncSender converts inch reports back to mm for you.', fluidnc: '$13=1 / $13=0 switches inch reporting, as on Grbl. ncSender does not convert FluidNC\'s inch reports, so leave it at 0.' },
   '$20': { grbl: 'On/off (0 or 1) on Grbl 1.1, and needs homing turned on ($22=1) - Grbl refuses soft limits without it.', fluidnc: FNC_RO('soft_limits: true on each axis') },
   '$21': { grbl: 'On/off (0 or 1) on Grbl 1.1 - there is no strict mode.', fluidnc: FNC_RO('the limit pins and hard_limits: true on the motors') },
   '$22': { grbl: 'On/off (0 or 1) on Grbl 1.1. The extra grblHAL options (single-axis $HX, homing at startup, machine origin at 0) are compile-time choices there, not bits here.',
