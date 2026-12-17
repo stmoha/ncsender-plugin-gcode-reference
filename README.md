@@ -76,7 +76,7 @@ node test/shots.cjs              # release-note screenshots (portrait 1080x1920)
 
 ### Releasing
 
-Publishing a release with a version tag (`vX.Y.Z`, matching `manifest.json`) triggers the GitHub Actions pipeline, which rebuilds the generated files and attaches `<plugin-id>_<tag>.zip` (pushing just the tag works too: the pipeline then creates the release with `latest_release.md` as the notes). See [RELEASING.md](RELEASING.md) for the full checklist. `./.scripts/release.sh` does the bump-commit-tag-push in one go from a terminal.
+A push to `main` with a new `version` in `manifest.json` makes the GitHub Actions pipeline run the tests, rebuild the generated files and publish the release `vX.Y.Z` with `<plugin-id>_<tag>.zip` and `latest_release.md` as the notes. Publishing a release or pushing a `vX.Y.Z` tag by hand still works: the pipeline then attaches the ZIP to it. See [RELEASING.md](RELEASING.md) for the full checklist. `./.scripts/release.sh` does the bump-commit-tag-push in one go from a terminal.
 
 ## Credits
 

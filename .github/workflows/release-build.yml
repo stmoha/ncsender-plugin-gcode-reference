@@ -1,9 +1,23 @@
 name: Build and Release Plugin
 
+# Two ways in:
+#  - a push to main: if manifest.json names a version that has no release
+#    yet, the tests run and that version is released (tag vX.Y.Z on this
+#    commit). Any other push to main ends after the first check.
+#  - a v* tag, e.g. from Publish release on the website: builds and
+#    attaches the ZIP to that release, as before.
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  workflow_dispatch:
+
+# one release at a time, so two quick pushes can't both create the tag
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -35,11 +49,36 @@ jobs:
 
       - name: Get plugin info
         id: plugin_info
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PLUGIN_ID=$(jq -r '.id' manifest.json)
           PLUGIN_NAME=$(jq -r '.name' manifest.json)
           PLUGIN_VERSION=$(jq -r '.version' manifest.json)
-          TAG="${{ github.ref_name }}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            AUTO=false
+          else
+            # a push to main (or a manual run): the version in manifest.json
+            TAG="v$PLUGIN_VERSION"
+            AUTO=true
+          fi
+
+          PROCEED=true
+          if [ "$AUTO" = "true" ]; then
+            if [ "$GITHUB_REF_NAME" != "main" ]; then
+              echo "::notice::Releases are only made from main - nothing to do on $GITHUB_REF_NAME"
+              PROCEED=false
+            elif gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "::notice::$TAG is already released - nothing to do"
+              PROCEED=false
+            elif ! head -n 1 latest_release.md | grep -qF "$PLUGIN_VERSION"; then
+              echo "::error::manifest.json says $PLUGIN_VERSION but latest_release.md starts with: $(head -n 1 latest_release.md)"
+              exit 1
+            fi
+          fi
+          echo "AUTO=$AUTO" >> $GITHUB_OUTPUT
+          echo "PROCEED=$PROCEED" >> $GITHUB_OUTPUT
 
           echo "PLUGIN_ID=$PLUGIN_ID" >> $GITHUB_OUTPUT
           echo "PLUGIN_NAME=$PLUGIN_NAME" >> $GITHUB_OUTPUT
@@ -51,9 +90,19 @@ jobs:
           echo "Plugin Version: $PLUGIN_VERSION"
           echo "Tag: $TAG"
 
+      - name: Run the tests
+        # only for a release made by a push to main: nobody clicked Publish,
+        # so the tests are the gate. A failure stops here, before any tag.
+        if: steps.plugin_info.outputs.PROCEED == 'true' && steps.plugin_info.outputs.AUTO == 'true'
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node test/run-all.mjs
+
       - name: Create plugin package
         # the same script makes the test ZIPs, so a test build holds exactly
         # what the release will (what's left out: EXCLUDE in the script)
+        if: steps.plugin_info.outputs.PROCEED == 'true'
         env:
           TAG: ${{ steps.plugin_info.outputs.TAG }}
         run: |
@@ -62,6 +111,7 @@ jobs:
 
       - name: Get release notes from latest_release.md
         id: release_notes
+        if: steps.plugin_info.outputs.PROCEED == 'true'
         run: |
           if [ -f "latest_release.md" ]; then
             cp latest_release.md release-notes.md
@@ -70,10 +120,11 @@ jobs:
             echo "---END RELEASE NOTES---"
           else
             echo "latest_release.md not found, using default message"
-            echo "Release ${{ github.ref_name }}" > release-notes.md
+            echo "Release ${{ steps.plugin_info.outputs.TAG }}" > release-notes.md
           fi
 
       - name: Create Release
+        if: steps.plugin_info.outputs.PROCEED == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -97,8 +148,11 @@ jobs:
               gh release edit "$TAG" --repo ${{ github.repository }} --notes-file release-notes.md
             fi
           else
+            # --target: for a push to main this also creates the tag, on
+            # the commit that was built (for a tag push it already exists)
             gh release create "$TAG" \
               --repo ${{ github.repository }} \
+              --target "$GITHUB_SHA" \
               --title "$PLUGIN_NAME $TAG" \
               --notes-file release-notes.md \
               dist/*.zip
@@ -108,7 +162,7 @@ jobs:
         # posts the release's notes (as published) to the plugin's Discord
         # channel; skipped when the DISCORD_WEBHOOK_URL secret isn't set. A
         # failed post doesn't fail the release - it shows as a warning.
-        if: success()
+        if: success() && steps.plugin_info.outputs.PROCEED == 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

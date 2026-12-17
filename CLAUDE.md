@@ -21,9 +21,9 @@ commands: README › Development.
   need a test ZIP.
 - **Better still, install the test build for him** (see "Pushing a test build to
   ncSender"), and send the ZIP as well.
-- **Automate everything you can.** He only clicks what this session can't do:
-  Publish release (prefilled link), registry pull requests (prefilled compare
-  link), and repo settings and secrets.
+- **Automate everything you can.** His part is to say a test build is good and
+  to tap Update in ncSender; repo settings and secrets are his too. He does not
+  want anything that needs his laptop running.
 - **Release notes tally.** Most people skip versions, so notes roll up recent
   releases (format below).
 - **Screenshots for anything visible**, taken on a portrait 1080×1920 screen
@@ -46,18 +46,23 @@ commands: README › Development.
     URLs **pinned to a commit SHA**: commit the images first, then link them.
   - Published notes can't be edited from the session, so a screenshot fix
     needs a new release.
+- **Merging to `main` is the release.** A push to `main` whose `manifest.json`
+  version has no release yet makes the **Build and Release Plugin** workflow run
+  every test, then create the tag and release with the ZIP and the notes from
+  `latest_release.md`, and post to Discord. So bump the version and write the
+  notes on the branch, and merge only after Stefan says the test build is good.
+  Other pushes to `main` end at the workflow's first check. Afterwards check the
+  run (`gh api …/actions/runs?per_page=1`), the asset, and the registry's
+  `approved.json`.
 - Session limits:
   - This session can't create tags, releases or Actions secrets, and can't edit
     a published release.
   - GitHub's GraphQL API is blocked, so `gh release …` and `gh workflow run` fail.
     Use REST through `gh api repos/stmoha/ncsender-plugin-gcode-reference/...`.
-- Publish link: `https://github.com/stmoha/ncsender-plugin-gcode-reference/releases/new?tag=vX.Y.Z&target=main&title=G-code%20Explorer%20vX.Y.Z`.
-  - Tell him to leave the notes box empty.
-  - The **Build and Release Plugin** workflow then rebuilds, packages with
-    `.scripts/package.sh`, attaches the ZIP, fills the notes from
-    `latest_release.md` and posts to Discord.
-  - For about a minute the release page shows the commit message instead of the
-    notes. Then check the run (`gh api …/actions/runs?per_page=1`) and the asset.
+- Fallback if the workflow doesn't release: the Publish link
+  `https://github.com/stmoha/ncsender-plugin-gcode-reference/releases/new?tag=vX.Y.Z&target=main&title=G-code%20Explorer%20vX.Y.Z`
+  (notes box left empty). The tag it creates makes the same workflow attach the
+  ZIP and fill in the notes.
 - Discord:
   - The webhook is the Actions secret `DISCORD_WEBHOOK_URL`. Never write it into
     the repo, which is public.

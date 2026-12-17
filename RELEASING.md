@@ -1,9 +1,9 @@
 # Releasing G-code Explorer
 
 Releases are nearly hands-off: Claude does the editing and testing and
-hands you a test ZIP; once you've tried it in ncSender, Claude commits,
-and you click one prefilled **Publish release** link. GitHub builds the
-release ZIP. Nothing to copy or paste.
+hands you a test build; once you've tried it in ncSender and said it's good,
+Claude merges it to `main`, and GitHub tests, builds and publishes the
+release by itself. Nothing to click, copy or paste.
 
 Repo: https://github.com/stmoha/ncsender-plugin-gcode-reference
 Local clone (optional): C:\Users\stefa\Documents\GitHub\ncsender-plugin-gcode-reference
@@ -35,34 +35,37 @@ bug or feature. Claude:
   with the script the release workflow uses
   (`.scripts/package.sh vX.Y.Z-test1` →
   `dist/com.cncdocs.gcode-reference_vX.Y.Z-test1.zip`) and sends it to you
-- ncSender → Settings → Plugins → Install Plugin → upload the ZIP, then
-  hard-refresh (Ctrl+F5) and try the change
-- nothing is on GitHub yet; ask for fixes and you get a new test ZIP
+- the quickest way onto the machine: ncSender → Settings → Plugin Manager →
+  **Install from a ZIP file**, paste the link Claude gives you (it points at
+  the pushed test commit on GitHub), then hard-refresh (Ctrl+F5). Uploading
+  the ZIP there works too
+- the work is on a branch, not on `main`; ask for fixes and you get a new
+  link and ZIP
 
-## 3. Claude commits, you publish (after you say the ZIP is good)
-- Claude commits to `main` and pushes
-- Claude can't create tags or releases from its session (GitHub refuses
-  them by policy), so it hands you a link to the **new release** page with
-  the tag (`vX.Y.Z`) and title filled in — click **Publish release**
-  (leave the notes box empty)
-- publishing creates the tag, and the **Build and Release Plugin**
-  workflow rebuilds the generated files, packages
-  `com.cncdocs.gcode-reference_vX.Y.Z.zip`, attaches it to the release and,
-  since the notes were left empty, fills them in from `latest_release.md`
-  (notes you type on the website are kept). For the minute or so the build
-  takes, the release page shows the latest commit message in place of the
-  notes and has no ZIP yet; refresh once the build is done
+## 3. You say it's good; the rest runs by itself
+- Claude merges the branch to `main` and pushes
+- that push starts the **Build and Release Plugin** workflow. It sees that
+  `manifest.json` names a version with no release yet, runs every test, and
+  only then creates the tag `vX.Y.Z` and the release: the packaged
+  `com.cncdocs.gcode-reference_vX.Y.Z.zip` with the notes from
+  `latest_release.md`. A failed test stops it before anything is published
 - the same workflow then posts the release to the plugin's Discord
   channel (see **Discord** below)
 - Claude checks that the workflow went green, the ZIP is attached and the
   Discord post went out
+- within about an hour the registry's bot reads the release and approves it
+  (or holds it for a person, see **Registry** below)
+- pushes to `main` that don't change the version (docs, tests, CI) start the
+  workflow too, but it ends at its first check
+- **Publish release** on the website still works as a fallback: it creates
+  the tag, and the workflow attaches the ZIP and fills in empty notes
 
 ## 4. You
-- ncSender → Settings → Plugins shows **Update available** for G-code
-  Explorer (it reads this repo's latest release via the manifest's
-  `repository` field). Update, hard-refresh (Ctrl+F5), check the version.
-- If you also edit locally: GitHub Desktop → **Fetch origin** → **Pull
-  origin** to bring the clone up to date before changing anything.
+- once the registry has approved the release, ncSender → Settings → Plugin
+  Manager shows an update for G-code Explorer. Update, hard-refresh
+  (Ctrl+F5), check the version
+- if you also edit locally: GitHub Desktop → **Fetch origin** → **Pull
+  origin** to bring the clone up to date before changing anything
 
 ## Discord
 Every published release is posted to the plugin's channel on the ncSender
@@ -82,12 +85,14 @@ siganberg set up for the channel.
 - The script is `.github/scripts/announce-discord.sh`; run it with
   `DRY_RUN=1` to print the message instead of sending it.
 
-## Registry listing
-Updates reach users straight from GitHub releases, so no registry change
-is needed per release. The listing's name/version text in
-`siganberg/ncSender.plugins-registry` is cosmetic; when it's worth
-refreshing, Claude pushes a branch to the `stmoha` fork and gives you a
-prefilled "Create pull request" link.
+## Registry
+`siganberg/ncSender.plugins-registry` approves releases by itself: a bot
+finds each new release within the hour, reads the code and adds the exact
+ZIP (by its checksum) to `approved.json`, or holds it in `held.json` for
+siganberg to look at. ncSender only offers the approved file, so until then
+everyone keeps the version they have. Nothing has to be submitted, and the
+listing's version follows. A published ZIP must never be replaced; if
+something is wrong, release a new version.
 
 ---
 
