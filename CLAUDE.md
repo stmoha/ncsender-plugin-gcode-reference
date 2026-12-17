@@ -263,17 +263,17 @@ committed. Never edit them; rebuild after every source change.
     yet. About 200 older firmware-plugin settings (WiFi, Bluetooth, plasma THC,
     PID, panel, extra axes) have never been in the database; ask Stefan before
     adding them.
-- **Weekly check, scheduled:** a scheduled task ("G-code Explorer weekly source
-  check", Mondays 2:17 pm Pacific) runs the database check in a fresh session,
-  in the `ncsender-plugin-gcode-reference` cloud environment (which allows the
-  three documentation hosts).
-  With findings it prepares a branch, screenshots and a test ZIP and alerts
-  Stefan; it never merges, releases or installs. It has no push access (a
-  task created from a session can't be given the repo), so its report leads
-  with "could not be pushed"; that is expected. Its commit stays in its own
-  session: read its report from this repo's main session (`list_triggers`,
-  then `list_events` on the run's session) and redo the changes there. When a check's changes are
-  merged, keep the "Last done" record above current so the next run starts
-  from it.
+- **Weekly check, scheduled:** the task "G-code Explorer weekly check (main
+  session)" fires into this repo's long-running cloud session every Monday at
+  2:17 pm Pacific, because that session can push. Its prompt says what to do:
+  no findings, one line and no alert; findings, a full release candidate on the
+  branch (version bump, notes, screenshots, test ZIP, Install from URL link),
+  a push notification to Stefan, and no merge until he says it's good.
+  - It only works while that session exists. If the session is ever archived or
+    replaced, recreate the task from the new one (`create_trigger` with no
+    session id binds to the session that calls it).
+  - The two older tasks of the same name are switched off: fresh-session runs
+    can't be given the repo from here, so they could check but not push.
+  - Keep the "Last done" record above current; the next run starts from it.
 - Asked of Francis (siganberg) for the plugin API: right-click actions on
   G-code lines (GitHub Discussion #73 on siganberg/ncSender).
