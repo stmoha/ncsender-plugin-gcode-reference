@@ -275,8 +275,10 @@ committed. Never edit them; rebuild after every source change.
   - The two older tasks of the same name are switched off: fresh-session runs
     can't be given the repo from here, so they could check but not push.
   - Keep the "Last done" record above current; the next run starts from it.
-- **Next release: make `commands.js` readable for the registry's bot** (Stefan
-  asked on 19 Dec 2026 for this to go into the next weekly check's release).
+- **With the next content release: make `commands.js` readable for the
+  registry's bot.** Stefan asked for this on 19 Dec 2026 and does not want it
+  released on its own: it rides along the next time there is updated content,
+  and waits through weeks with nothing new.
   The bot holds a release for a person when a script is over 20,000 characters
   and averages more than 500 characters a line (`is_minified` in the registry's
   `bot/plugin_files.py`); the generated `commands.js` averages about 3,400.
