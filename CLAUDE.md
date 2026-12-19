@@ -275,5 +275,16 @@ committed. Never edit them; rebuild after every source change.
   - The two older tasks of the same name are switched off: fresh-session runs
     can't be given the repo from here, so they could check but not push.
   - Keep the "Last done" record above current; the next run starts from it.
+- **Next release: make `commands.js` readable for the registry's bot** (Stefan
+  asked on 19 Dec 2026 for this to go into the next weekly check's release).
+  The bot holds a release for a person when a script is over 20,000 characters
+  and averages more than 500 characters a line (`is_minified` in the registry's
+  `bot/plugin_files.py`); the generated `commands.js` averages about 3,400.
+  2.2.0 and 2.2.1 were both held for that alone (2.2.1: registry issue 41,
+  approved by siganberg about three hours later). Change `build/build.mjs` to
+  write normal-length lines (pretty-printed database, the dialog template and
+  the two embedded Explorer strings as short pieces), keep the dialog HTML
+  byte-for-byte the same, and add a test for the limit. The weekly task's
+  prompt carries the full steps; remove this item once it has shipped.
 - Asked of Francis (siganberg) for the plugin API: right-click actions on
   G-code lines (GitHub Discussion #73 on siganberg/ncSender).
