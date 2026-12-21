@@ -49,10 +49,13 @@ commands: README › Development.
   notes, `test/shots.cjs --scale 1` (add `--landscape`).
   - Make them with `node test/shots.cjs --version vX.Y.Z` (options at the top of
     the file).
-  - In the notes, use `<img src="…" width="420">` pointing at raw.githubusercontent
-    URLs **pinned to a commit SHA**: commit the images first, then link them.
-  - Published notes can't be edited from the session, so a screenshot fix
-    needs a new release.
+  - In the notes, use `<img src="…" width="720">` (landscape) or `width="360"`
+    (portrait) pointing at raw.githubusercontent URLs **pinned to a commit
+    SHA**: commit the images first, then link them.
+  - Published notes can't be edited from the session. To fix them, update
+    `latest_release.md` on `main` and have Stefan paste it in at
+    `…/releases/edit/vX.Y.Z` (done for 2.3.0's screenshots). The Discord post
+    can't be changed.
 - **Merging to `main` is the release.** A push to `main` whose `manifest.json`
   version has no release yet makes the **Build and Release Plugin** workflow run
   every test, then create the tag and release with the ZIP and the notes from
