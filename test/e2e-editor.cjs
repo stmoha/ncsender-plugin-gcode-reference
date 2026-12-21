@@ -298,6 +298,20 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await p.click('.gex-seg button:has-text("Edit")'); // no-op
   await p.evaluate(() => grefEdReload(true)); await p.waitForTimeout(700);
 
+  // ---- a tool's list scrolls through every change ----
+  await cm('const L = ["G21 M4 S1000"]; for (let i = 0; i < 3000; i++) L.push("G1 X" + i + " S" + (i % 2 ? 0 : 1000)); cm.setValue(L.join("\\n")); cm.setCursor({ line: 0, ch: 0 });');
+  await p.click('#gex-toolsbtn'); await p.click('.gex-mi[onclick*="spindle"]'); await p.waitForTimeout(300);
+  let rows0 = await p.locator('#gex-chlist .gex-chrow').count();
+  for (let k = 0; k < 20; k++) { await p.evaluate(() => { const l = document.getElementById('gex-chlist'); l.scrollTop = l.scrollHeight; l.dispatchEvent(new Event('scroll')); }); await p.waitForTimeout(30); }
+  const rowsAll = await p.locator('#gex-chlist .gex-chrow').count();
+  const lastRow = await p.textContent('#gex-chlist .gex-chrow >> nth=-1');
+  check('tool list: starts short, then scrolls through every change', rows0 === 200 && rowsAll === 1501 && /^3000G1 X2998 S1000/.test(lastRow.trim()), { rows0, rowsAll, lastRow });
+  check('tool list: the changed part is marked', (await p.textContent('#gex-chlist .gex-dl.plus mark >> nth=0')) === 'S18000');
+  await p.click('#gex-chlist .gex-chrow >> nth=5'); await p.waitForTimeout(100);
+  check('tool list: tapping a change shows it in the file', (await cm('return cm.getCursor().line;')) === 9);
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => grefEdReload(true)); await p.waitForTimeout(700);
+
   // ---- Insert and your snippets ----
   await cm('cm.setCursor({ line: 2, ch: 0 });');
   await p.click('#gex-insbtn'); await p.waitForTimeout(300);

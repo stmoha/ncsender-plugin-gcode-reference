@@ -1418,6 +1418,20 @@
       }
       return { rg: rg, out: out, changed: changed };
     }
+    // one change in a tool's list: the part that changes is marked
+    function edChRow(c) {
+      var a = c[1], b = c[2];
+      if (b === null) return '<div class="gex-chrow" data-ln="' + c[0] + '"><span class="gex-chn">' + (c[0] + 1) + '</span><div><div class="gex-dl minus">' + esc(a) + '</div><div class="gex-dl gex-dim">(line removed)</div></div></div>';
+      var p = 0, q = 0;
+      while (p < a.length && p < b.length && a.charAt(p) === b.charAt(p)) p++;
+      while (q < a.length - p && q < b.length - p && a.charAt(a.length - 1 - q) === b.charAt(b.length - 1 - q)) q++;
+      // widen to whole words, so S1000 -> S18000 marks the word, not one digit
+      while (p > 0 && /[A-Za-z0-9.+\-]/.test(a.charAt(p - 1))) p--;
+      while (q > 0 && /[0-9.]/.test(a.charAt(a.length - q))) q--;
+      var mk = function (t) { return esc(t.slice(0, p)) + '<mark>' + esc(t.slice(p, t.length - q)) + '</mark>' + esc(t.slice(t.length - q)); };
+      return '<div class="gex-chrow" data-ln="' + c[0] + '"><span class="gex-chn">' + (c[0] + 1) + '</span><div><div class="gex-dl minus">' + mk(a) +
+             '</div><div class="gex-dl plus">' + mk(b) + '</div></div></div>';
+    }
     window.grefEdTool = function (id) {
       edMenuClose();
       if (!ED.cm || ED.job.locked) return;
@@ -1453,11 +1467,29 @@
         var n = res.changed.length;
         go.disabled = !n;
         go.textContent = n ? 'Change ' + n + ' line' + (n === 1 ? '' : 's') : 'Nothing to change';
-        pv.innerHTML = '<div class="gex-hint"><b>' + n + '</b> line' + (n === 1 ? '' : 's') + ' will change' + (n ? '. The first few:' : '.') + '</div>' +
-          res.changed.slice(0, 6).map(function (c) {
-            return '<div class="gex-hunk"><div class="gex-hunk-h">Line ' + (c[0] + 1) + '</div><div class="gex-dl minus"><span>\u2212</span>' + esc(c[1]) + '</div>' +
-                   (c[2] === null ? '<div class="gex-dl">(line removed)</div>' : '<div class="gex-dl plus"><span>+</span>' + esc(c[2]) + '</div>') + '</div>';
-          }).join('');
+        pv.innerHTML = '<div class="gex-hint"><b>' + n + '</b> line' + (n === 1 ? '' : 's') + ' will change' +
+          (n > 1 ? '. Scroll the list to see them all; tap one to see it in the file.' : n ? '.' : '.') + '</div>' +
+          (n ? '<div class="gex-chlist" id="gex-chlist"></div>' : '');
+        var list = document.getElementById('gex-chlist');
+        if (!list) return;
+        // rows are added as the list scrolls, so thousands of changes open at once
+        var shown = 0;
+        var more = function () {
+          var end = Math.min(n, shown + 200), h = '';
+          for (; shown < end; shown++) h += edChRow(res.changed[shown]);
+          list.insertAdjacentHTML('beforeend', h);
+        };
+        more();
+        list.onscroll = function () { if (shown < n && list.scrollTop + list.clientHeight > list.scrollHeight - 300) more(); };
+        list.onclick = function (e) {
+          var r = e.target.closest ? e.target.closest('[data-ln]') : null;
+          if (!r) return;
+          var ln = +r.getAttribute('data-ln');
+          ED.cm.scrollIntoView({ line: ln, ch: 0 }, 80);
+          ED.cm.setCursor({ line: ln, ch: 0 });
+          Array.prototype.forEach.call(list.querySelectorAll('.on'), function (x) { x.classList.remove('on'); });
+          r.classList.add('on');
+        };
       }
       Array.prototype.forEach.call(document.querySelectorAll('#gex-modal .gex-num'), function (inp) { inp.oninput = update; });
       update();

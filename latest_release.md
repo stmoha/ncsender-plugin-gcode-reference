@@ -24,7 +24,7 @@ Open ncSender's loaded file and change it right here, then save it or send it st
 - Typing in the editor never moves the machine: ncSender's jog keys stay out of it.
 
 ### 🧰 Tools for changing many lines at once
-On the selected lines, or the whole file. Each tool shows how many lines change, with examples, before you apply it, and one Undo takes it back.
+On the selected lines, or the whole file. Each tool lists every line it will change, with the changed part marked, before you apply it. Tap one to see it in the file. One Undo takes it all back.
 - **Scale feed rates** by a percentage
 - **Set spindle speed**
 - **Shift cut depths**, deeper or shallower. Only cutting moves below Z0 change; rapids and safe heights don't.
