@@ -2,6 +2,9 @@
 
 ### ✏️ The G-code tab is now the G-code Editor
 Open ncSender's loaded file and change it right here, then save it or send it straight to the job. It still explains every line as you go.
+
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/1eaaa8635fc2ff084ede78c8cb6d6519afebcc15/.github/release-images/v2.3.0-editor.png" width="420" alt="The G-code Editor with the preview and the line's definitions">
+
 - **View and Edit.** The tab opens in **View**, which works like the old G-code tab: tap a line to have it explained, and nothing can change by accident. Tap **✎ Edit** to start editing.
 - **You edit your own file.** If another plugin (a tool changer, for example) changed the file when ncSender loaded it, the editor opens your original, not that changed copy, so those changes don't end up saved into your file.
 - **Definitions follow the cursor**, or explain the lines you select.
@@ -25,6 +28,9 @@ Open ncSender's loaded file and change it right here, then save it or send it st
 
 ### 🧰 Tools for changing many lines at once
 On the selected lines, or the whole file. Each tool lists every line it will change, with the changed part marked, before you apply it. Tap one to see it in the file. One Undo takes it all back.
+
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/1eaaa8635fc2ff084ede78c8cb6d6519afebcc15/.github/release-images/v2.3.0-tools.png" width="420" alt="Scale feed rates, listing every line it will change">
+
 - **Scale feed rates** by a percentage
 - **Set spindle speed**
 - **Shift cut depths**, deeper or shallower. Only cutting moves below Z0 change; rapids and safe heights don't.
@@ -33,6 +39,8 @@ On the selected lines, or the whole file. Each tool lists every line it will cha
 - **Tidy up:** remove comments (the ones that do something, such as `(MSG, …)`, stay), line numbers or blank lines
 
 ### ➕ Insert, Outline, Preview, Run from line, History
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/1eaaa8635fc2ff084ede78c8cb6d6519afebcc15/.github/release-images/v2.3.0-outline-landscape.png" width="420" alt="The Outline panel in landscape">
+
 - **Insert** ready-made blocks below the cursor, in the file's units: a pause with a message, lift to ncSender's safe height, a wait for the spindle, a tool-change block, a touch-plate probe, a note for the operator. **Your own snippets** go at the bottom of the menu: select lines and add them. They're kept on ncSender, so every screen sees them.
 - **Outline** lists the operations (headings such as `(2D Contour1)`) and tool changes. Tap one to go there, jump to the next or previous tool change, or fold the file by operation.
 - **Preview:** a small map of the moves, with the cursor's lines and where the tool is then. Tap a move to go to its line. Hide it when you want the room; the choice is remembered.
