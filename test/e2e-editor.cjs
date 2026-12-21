@@ -16,9 +16,12 @@ const RAW = ['(Fixture labels - 60 deg V-bit)', 'G21 G90 G17 G94', 'G54', 'T1 M6
 const TRANSFORMED = RAW.replace('T1 M6', '(ATC: tool change)\r\nT1 M6');
 const files = { 'jobs/fixture.nc': RAW, 'other.nc': 'G21\nM30\n' };
 const job = { filename: 'fixture.nc', sourceFile: 'jobs/fixture.nc', isTemporary: false, status: 'idle' };
-const posts = []; let jogs = 0;
+const posts = []; let jogs = 0; const analyzed = []; let started = 0;
 const settings = { unitsPreference: 'metric', safeZHeight: -5, keyboardBindings: {} };
-const halSettings = {}; [0, 1, 22, 32, 110, 130].forEach(n => halSettings[n] = { id: n, name: 'S' + n, value: 1 });
+const halSettings = {}; [0, 1, 22, 32, 110].forEach(n => halSettings[n] = { id: n, name: 'S' + n, value: 1 });
+halSettings[130] = { id: 130, value: 800 }; halSettings[131] = { id: 131, value: 600 }; halSettings[132] = { id: 132, value: 100 };
+let pluginSettings = { terminalLookup: true }; const puts = [];
+let wco = '-400,-300,-20';
 
 const THEME = `<style>
 :root{--color-bg:#111720;--color-surface:#1a222e;--color-surface-muted:#202a38;--color-text-primary:#e6ecf2;--color-text-secondary:#93a2b4;
@@ -54,10 +57,20 @@ const server = http.createServer((req, res) => {
   const body = (fn) => { let b = ''; req.on('data', c => b += c); req.on('end', () => fn(b ? JSON.parse(b) : {})); };
   if (u.pathname === '/api/settings') return j(settings);
   if (u.pathname === '/api/firmware') return j({ firmwareVersion: '1.1f.20261215', settings: halSettings, protocol: 'grblhal' });
-  if (u.pathname === '/api/gcode-files/current/download') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(TRANSFORMED); }
+  if (u.pathname === '/api/gcode-files/current/download') {
+    // what ncSender runs: the fixture comes back changed by "another plugin"
+    const t = job.isTemporary ? job.temp : job.sourceFile === 'jobs/fixture.nc' && files[job.sourceFile] === RAW ? TRANSFORMED : files[job.sourceFile];
+    res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(t || '');
+  }
   if (u.pathname === '/api/gcode-job/status') return j({ jobLoaded: true, job });
-  if (u.pathname === '/api/server-state') return j({ machineState: { WPos: '0,0,5', status: 'Idle' } });
+  if (u.pathname === '/api/server-state') return j({ machineState: { WPos: '0,0,5', WCO: wco, status: 'Idle' } });
+  if (u.pathname === '/api/plugins/com.cncdocs.gcode-reference/settings') {
+    if (req.method === 'PUT') return body(b => { puts.push(b); pluginSettings = b; j({ success: true }); });
+    return j(pluginSettings);
+  }
   if (u.pathname === '/api/send-command') { jogs++; return j({ success: true }); }
+  if (u.pathname === '/api/gcode-job/analyze-line') return body(b => { analyzed.push(b.lineNumber); j({ lineNumber: b.lineNumber, state: { units: 'G21' }, resumeSequence: ['G21', 'G0 Z5'], warnings: [] }); });
+  if (u.pathname === '/api/gcode-job/start-from-line') { started++; return j({ success: true }); }
   if (u.pathname === '/api/gcode-files/file' && req.method === 'GET') {
     const p = u.searchParams.get('path');
     return p in files ? j({ content: files[p] }) : j({ error: 'not found' }, 404);
@@ -71,8 +84,9 @@ const server = http.createServer((req, res) => {
     return body(b => {
       posts.push({ url: u.pathname, body: b });
       if (u.pathname === '/api/gcode-files/file/save') files[b.path] = b.content;
+      if (u.pathname === '/api/gcode-files/file/delete') delete files[b.path];
       if (u.pathname === '/api/gcode-files/load') { job.filename = b.path.split('/').pop(); job.sourceFile = b.path; job.isTemporary = false; }
-      if (u.pathname === '/api/gcode-files/load-temp') { job.filename = b.filename; job.sourceFile = b.sourceFile || null; job.isTemporary = true; }
+      if (u.pathname === '/api/gcode-files/load-temp') { job.filename = b.filename; job.sourceFile = b.sourceFile || null; job.isTemporary = true; job.temp = b.content; }
       j({ success: true });
     });
   }
@@ -187,10 +201,12 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await p.click('#gex-save'); await p.waitForTimeout(200);
   check('Save shows what changed first', /Save over fixture\.nc/.test(await p.textContent('#gex-modal')) && /P0\.5/.test(await p.textContent('#gex-modal')));
   await p.click('#gex-dosave'); await p.waitForTimeout(600);
-  const urls = posts.map(x => x.url + (x.body.path ? ':' + x.body.path : ''));
-  check('Save: backup, file, then load', JSON.stringify(urls) === JSON.stringify(['/api/gcode-files/file/save:.gcode-explorer/backup/jobs/fixture.nc',
-    '/api/gcode-files/file/save:jobs/fixture.nc', '/api/gcode-files/load:jobs/fixture.nc']), urls);
-  check('backup is the old file', files['.gcode-explorer/backup/jobs/fixture.nc'] === RAW);
+  const urls = posts.map(x => x.url + (x.body.path ? ':' + x.body.path.replace(/\d{8}-\d{6}-\d{3}/, 'STAMP') : ''));
+  const H = '.gcode-explorer/history/jobs/fixture.nc/';
+  check('Save: old version to History, then the file, then load', JSON.stringify(urls) === JSON.stringify(['/api/gcode-files/file/save:' + H + 'STAMP.nc',
+    '/api/gcode-files/file/save:' + H + 'index.json', '/api/gcode-files/file/save:jobs/fixture.nc', '/api/gcode-files/load:jobs/fixture.nc']), urls);
+  const idx = JSON.parse(files[H + 'index.json'] || '[]');
+  check('History keeps the old file', idx.length === 1 && files[H + idx[0].file] === RAW, idx);
   check('saved file keeps Windows line endings', /G4 P0\.5\r\nG0 Z5/.test(files['jobs/fixture.nc']) && !/[^\r]\n/.test(files['jobs/fixture.nc']));
   check('shown as saved', /^Saved$/.test(await p.textContent('#gex-dirty')));
 
@@ -214,12 +230,127 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   posts.length = 0;
   await p.click('#gex-saveas'); await p.waitForTimeout(400);
   check('Save as lists ncSender\u2019s folders', await p.locator('.gex-fold').count() === 2);
+  const nh = await p.evaluate(() => document.getElementById('gex-saname').getBoundingClientRect().height);
+  check('Save as: the file name box is one line high', nh < 48, nh);
   await p.fill('#gex-saname', 'fixture'); await p.click('#gex-dosaveas'); await p.waitForTimeout(150);
   check('Save as asks before replacing a file', /already exists/.test(await p.textContent('#gex-samsg')) && posts.length === 0);
   await p.fill('#gex-saname', 'fixture-v2'); await p.click('#gex-dosaveas'); await p.waitForTimeout(500);
   const sa = posts.map(x => x.url + ':' + x.body.path);
   check('Save as: adds .nc, saves in the folder and loads it', JSON.stringify(sa) === JSON.stringify(['/api/gcode-files/file/save:jobs/fixture-v2.nc', '/api/gcode-files/load:jobs/fixture-v2.nc']), sa);
   check('now editing the new file', (await p.textContent('#gex-name')).startsWith('fixture-v2.nc'));
+
+  // ---- Run from line: only when the editor holds what ncSender runs ----
+  check('Run from line ready after Save as (editor = job)', !(await p.locator('#gex-run').isDisabled()));
+  await cm('cm.replaceRange("(x)\\n", { line: 0, ch: 0 });'); await p.waitForTimeout(100);
+  check('Run from line off while there are edits ncSender doesn\u2019t have', await p.locator('#gex-run').isDisabled());
+  await cm('cm.undo();'); await p.waitForTimeout(100);
+
+  // ---- History: Compare and Restore ----
+  // save twice more so there are versions
+  for (const tag of ['(v3)', '(v4)']) {
+    await cm('cm.replaceRange(a + "\\n", { line: 0, ch: 0 });', tag);
+    await p.click('#gex-save'); await p.click('#gex-dosave'); await p.waitForTimeout(500);
+  }
+  await p.click('.gex-ptab:has-text("History")'); await p.waitForTimeout(400);
+  check('History lists earlier saves', await p.locator('#gex-pbody .gex-vrow').count() === 2, await p.locator('#gex-pbody .gex-vrow').count());
+  await p.click('#gex-pbody .gex-vrow >> nth=1 >> text=Compare'); await p.waitForTimeout(300);
+  check('Compare shows what changed since that version', /\(v3\)/.test(await p.textContent('#gex-histcmp')) && /\(v4\)/.test(await p.textContent('#gex-histcmp')));
+  await p.click('#gex-pbody .gex-vrow >> nth=1 >> text=Restore'); await p.waitForTimeout(300);
+  check('Restore puts that version in the editor (not saved yet)', !/\(v3\)|\(v4\)/.test(await cmv()) && /not saved/.test(await p.textContent('#gex-dirty')));
+  await cm('cm.undo();');
+  check('and Undo takes the restore back', /^\(v4\)\n\(v3\)/.test(await cmv()));
+
+  // ---- Tools ----
+  const tool = async (id, vals) => {
+    await p.click('#gex-toolsbtn'); await p.click(`.gex-mi[onclick*="${id}"]`); await p.waitForTimeout(150);
+    for (const [k, v] of Object.entries(vals || {})) await p.fill(`#gex-modal .gex-num[data-f="${k}"]`, String(v));
+    await p.waitForTimeout(150);
+    const label = await p.textContent('#gex-toolgo');
+    await p.click('#gex-toolgo'); await p.waitForTimeout(200);
+    return label;
+  };
+  await cm('cm.setCursor({ line: 0, ch: 0 });');
+  let lbl = await tool('feed', { pct: 50 });
+  let v = await cmv();
+  check('Tools: scale feeds shows the count, then changes them', /Change 4 lines/.test(lbl) && /F254(?!\d)/.test(v) && /F508(?!\d)/.test(v) && !/F1016/.test(v), lbl);
+  await cm('cm.undo();');
+  lbl = await tool('zshift', { dz: -0.2 });
+  v = await cmv();
+  check('Tools: shift cut depths moves only cutting Z below 0', /G1 Z-0\.581 F508/.test(v) && /G0 Z-2(?!\.)/.test(v) && /G0 Z5\.000/.test(v), lbl);
+  await cm('cm.undo();');
+  await cm('cm.replaceRange("(MSG, keep me)\\n(drop me)\\nN10 G0 X1 ; and me\\n", { line: 0, ch: 0 });');
+  await tool('strip'); v = await cmv();
+  check('Tools: remove comments keeps (MSG, ...) lines', /^\(MSG, keep me\)\nN10 G0 X1\n/.test(v) && !/drop me/.test(v), v.slice(0, 60));
+  await tool('nums'); check('Tools: remove line numbers', /^\(MSG, keep me\)\nG0 X1\n/.test(await cmv()));
+  await cm('cm.undo(); cm.undo(); cm.undo();');
+  await cm('cm.setValue("G20 G90\\nG1 X1 Y0.5 Z-0.0625 F40\\nG21\\nG1 X10");');
+  await tool('units'); v = await cmv();
+  check('Tools: inches to mm converts only the inch lines', v === 'G21 G90\nG1 X25.4 Y12.7 Z-1.588 F1016\nG21\nG1 X10', v);
+  await cm('cm.setValue("G21\\nG1 X1.234567 Y2.5 F100");');
+  await tool('round', { dec: 2 }); check('Tools: round decimals', (await cmv()) === 'G21\nG1 X1.23 Y2.5 F100', await cmv());
+  await cm('cm.setValue("G21\\nG1 X1.234567 Y2.5 F100");');
+  await cm('cm.setSelection({ line: 0, ch: 0 }, { line: 1, ch: 3 });');
+  await p.click('#gex-toolsbtn'); await p.click('.gex-mi[onclick*="round"]'); await p.waitForTimeout(150);
+  check('Tools work on the selected lines when lines are selected', /2 selected lines/.test(await p.textContent('#gex-modal')));
+  await p.keyboard.press('Escape');
+  check('Escape closes the tool box', !(await p.locator('#gex-modal').isVisible()));
+  await cm('cm.undo(); cm.undo(); cm.undo(); cm.undo(); cm.undo(); cm.undo();');
+  await p.click('.gex-seg button:has-text("Edit")'); // no-op
+  await p.evaluate(() => grefEdReload(true)); await p.waitForTimeout(700);
+
+  // ---- Insert and your snippets ----
+  await cm('cm.setCursor({ line: 2, ch: 0 });');
+  await p.click('#gex-insbtn'); await p.waitForTimeout(300);
+  check('Insert menu says the units', /in mm/.test(await p.textContent('#gex-menu')));
+  const mp = await p.evaluate(() => [document.getElementById('gex-menu').getBoundingClientRect().top, document.getElementById('gex-insbtn').getBoundingClientRect().bottom]);
+  check('the menu opens just under its button', mp[0] >= mp[1] && mp[0] - mp[1] < 12, mp);
+  await p.click('.gex-mi:has-text("Lift to safe height")'); await p.waitForTimeout(100);
+  check('Insert: lift to ncSender\u2019s safe height, below the cursor line', (await cm('return cm.getLine(3);')) === 'G53 G0 Z-5', await cm('return cm.getLine(3);'));
+  await cm('cm.setSelection({ line: 3, ch: 0 }, { line: 4, ch: 2 });');
+  await p.click('#gex-insbtn'); await p.waitForTimeout(200); await p.click('.gex-mlink'); await p.waitForTimeout(300);
+  await p.fill('#gex-snipname', 'Lift then park');
+  await p.click('#gex-modal button:has-text("Add snippet")'); await p.waitForTimeout(500);
+  const ps = puts[puts.length - 1] || {};
+  check('your snippet is saved with the plugin settings, keeping the others', ps.terminalLookup === true && ps.snippets && ps.snippets[0].name === 'Lift then park' &&
+    /^G53 G0 Z-5\n./.test(ps.snippets[0].text) && ps.snippets[0].text.split('\n').length === 2, ps);
+  await p.click('#gex-modal button:has-text("Done")');
+  await cm('cm.setCursor({ line: 0, ch: 0 });');
+  await p.click('#gex-insbtn'); await p.waitForTimeout(200);
+  await p.click('.gex-mi:has-text("Lift then park")'); await p.waitForTimeout(100);
+  check('your snippet is in Insert', (await cm('return cm.getLine(1) + "\\n" + cm.getLine(2);')) === ps.snippets[0].text);
+  await p.click('#gex-insbtn'); await p.waitForTimeout(100); await p.mouse.click(5, 300); await p.waitForTimeout(100);
+  check('a tap outside closes the menu', !(await p.locator('#gex-menu').isVisible()));
+  await p.evaluate(() => grefEdReload(true)); await p.waitForTimeout(700);
+
+  // ---- Outline and folding ----
+  await cm('cm.setValue(a);', ['(Program)', 'G21 G90', '', '(2D Contour1)', 'T1 M6', 'S18000 M3', 'G0 X0 Y0', 'G1 Z-1 F300', 'G1 X10', '', '(Drill1)', 'T2 M6', 'G1 Z-3', 'G0 Z5', 'M30'].join('\n'));
+  await p.waitForTimeout(600);
+  await p.click('.gex-ptab:has-text("Outline")'); await p.waitForTimeout(150);
+  const ol = await p.$$eval('#gex-pbody .gex-oline', els => els.map(e => e.textContent));
+  check('Outline: headings and tool changes', ol.length === 3 && /T12D Contour1/.test(ol[1]) && /T2Drill1/.test(ol[2]), ol);
+  await cm('cm.setCursor({ line: 0, ch: 0 });');
+  await p.click('#gex-pbody button:has-text("Next tool change")');
+  check('next tool change', (await cm('return cm.getCursor().line;')) === 3);
+  await p.click('#gex-pbody button:has-text("Next tool change")');
+  check('and the one after', (await cm('return cm.getCursor().line;')) === 10);
+  await p.click('#gex-pbody button:has-text("Fold all")'); await p.waitForTimeout(100);
+  check('fold by operation', await p.locator('#gex-slot .CodeMirror-foldmarker').count() === 3, await p.locator('#gex-slot .CodeMirror-foldmarker').count());
+  await p.click('#gex-pbody button:has-text("Unfold all")');
+
+  // ---- Preview and the travel check ----
+  await p.waitForTimeout(400);
+  const ink = await p.evaluate(() => { const c = document.getElementById('gex-pvcv'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  check('preview draws the moves', ink > 200, ink);
+  check('travel check: fits from the current work zero', /fits the machine/.test(await p.textContent('#gex-travel')), await p.textContent('#gex-travel'));
+  wco = '-5,-300,-20';
+  await p.evaluate(() => new Promise(r => setTimeout(r, 5200)));
+  await cm('cm.replaceRange(" ", { line: 0, ch: 0 });'); await p.waitForTimeout(800);
+  check('travel check: says which axis goes past the end', /X goes 5 mm past the end/.test(await p.textContent('#gex-travel')), await p.textContent('#gex-travel'));
+  wco = '-400,-300,-20';
+  await p.click('#gex-pvtog'); await p.waitForTimeout(100);
+  check('preview hides', !(await p.locator('#gex-pvcv').isVisible()) && (await p.evaluate(() => localStorage.getItem('gex-preview'))) === '0');
+  await p.click('#gex-pvtog');
+  await p.evaluate(() => grefEdReload(true)); await p.waitForTimeout(700);
 
   // ---- locked while a job runs ----
   job.status = 'running';
@@ -256,6 +387,16 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await p.evaluate(() => grefSetSrc('file'));
   await p.click('.gex-seg button:has-text("View")'); await p.waitForTimeout(300);
   check('View mode is back', await p.locator('#gref-filelist').count() === 1 && await p.locator('#gex-slot').count() === 0);
+
+  // ---- Run from line hands over to the Explorer's check; nothing starts by itself ----
+  await p.click('.gex-seg button:has-text("Edit")').catch(() => {});
+  await p.click('#gref-editbtn').catch(() => {}); await p.waitForTimeout(800);
+  await cm('cm.setCursor({ line: 10, ch: 0 });');
+  check('Run from line names the cursor line', /Run from line 11/.test(await p.textContent('#gex-run')) && !(await p.locator('#gex-run').isDisabled()));
+  await p.click('#gex-run');
+  await p.waitForFunction(() => { const x = document.getElementById('gn-sfl-panel'); return x && x.style.display !== 'none'; }, null, { timeout: 15000 }).catch(() => {});
+  check('Run from line opens the Explorer’s start-from-line check at that line', analyzed[analyzed.length - 1] === 11 && started === 0, { analyzed, started });
+  await p.screenshot({ path: path.join(OUT, 'editor-run.png') });
 
   check('no page errors', errors.length === 0, errors);
   console.log(failed ? failed + ' FAILED' : 'ALL PASSED');

@@ -22,8 +22,7 @@
          POST /api/gcode-files/load-temp       { content, filename, sourceFile }  (Commit to job) */
     var ED_PLUGIN = 'com.cncdocs.gcode-reference';
     var ED_CM_VERSION = '5.65.21';
-    var ED_BACKUP_DIR = '.gcode-explorer/backup/';
-    var ED = {
+        var ED = {
       on: false, lib: null, CM: null, cm: null, wrap: null, libErr: '',
       src: 'file', docs: { file: null, paste: null },
       file: { status: 'idle', path: null, name: '', saved: '', eol: '\n', note: '', newer: null, err: '' },
@@ -47,7 +46,7 @@
     function edLoadLib() {
       if (ED.lib) return ED.lib;
       var have = window.CodeMirror;
-      if (have && /^5\./.test(have.version || '') && have.showHint && have.defineOption) {
+      if (have && /^5\./.test(have.version || '') && have.showHint && have.defineOption && have.prototype.foldCode) {
         ED.CM = have; edDefineMode(); edStyle(); return (ED.lib = Promise.resolve(have));
       }
       function get(f) {
@@ -58,18 +57,19 @@
       }
       ED.lib = Promise.all([get('vendor/codemirror/lib/codemirror.js'), get('vendor/codemirror/addon/selection/active-line.js'),
                             get('vendor/codemirror/addon/hint/show-hint.js'), get('vendor/codemirror/lib/codemirror.css'),
-                            get('vendor/codemirror/addon/hint/show-hint.css')])
+                            get('vendor/codemirror/addon/hint/show-hint.css'), get('vendor/codemirror/addon/fold/foldcode.js'),
+                            get('vendor/codemirror/addon/fold/foldgutter.js'), get('vendor/codemirror/addon/fold/foldgutter.css')])
         .then(function (got) {
           var css = document.createElement('style');
           css.id = 'gex-cm-lib-css';
-          css.textContent = got[3] + '\n' + got[4];
+          css.textContent = got[3] + '\n' + got[4] + '\n' + got[7];
           document.head.appendChild(css);
           // The page may have a module loader (define/exports); CodeMirror's
           // files would then register with it instead of setting the global.
           var saved = { define: window.define, exports: window.exports, module: window.module };
           try {
             window.define = undefined; window.exports = undefined; window.module = undefined;
-            [got[0], got[1], got[2]].forEach(function (src) {
+            [got[0], got[1], got[2], got[5], got[6]].forEach(function (src) {
               var s = document.createElement('script');
               s.textContent = src;
               document.head.appendChild(s);
@@ -168,13 +168,14 @@
       keys['Shift-F3'] = function () { edFindStep(-1); };
       ED.cm = CM(function (el) { ED.wrap = el; }, {
         value: '', mode: 'gcode-explorer', lineNumbers: true, styleActiveLine: true,
-        gutters: ['gex-gut-pb', 'CodeMirror-linenumbers', 'gex-gut-chg'],
+        gutters: ['gex-gut-pb', 'CodeMirror-linenumbers', 'gex-gut-chg', 'CodeMirror-foldgutter'],
+        foldGutter: { rangeFinder: edFoldRange }, foldOptions: { rangeFinder: edFoldRange, widget: '\u2026', scanUp: false },
         tabSize: 4, indentUnit: 2, indentWithTabs: false, smartIndent: false, electricChars: false,
         lineWrapping: false, dragDrop: false, spellcheck: false, autocorrect: false, autocapitalize: false,
         inputStyle: 'textarea', viewportMargin: 20, extraKeys: keys
       });
       ED.cm.on('changes', function () { ED.lines = null; edDirtyChip(); edSchedule(); if (ED.src === 'paste') edPasteSync(); });
-      ED.cm.on('cursorActivity', function () { edStatus(); edDefSoon(); });
+      ED.cm.on('cursorActivity', function () { edStatus(); edDefSoon(); edRunBtn(); edPvSoon(); });
       ED.cm.on('inputRead', function (cm, ch) { if (/^[GgMm0-9.]$/.test(ch.text.join(''))) edHint(cm, false); });
       ED.cm.on('gutterClick', function (cm, line, gutter) { if (gutter === 'gex-gut-pb') { ED.panel = 'prob'; edPanel(); } });
       // Escape closes what is open here instead of the whole ncSender dialog
@@ -247,10 +248,14 @@
           var text = raw.replace(/\r\n?/g, '\n');
           f.path = path; f.name = path ? String(path).split('/').pop() : (job.name || 'job.nc');
           f.saved = text;
+          ED.hist = null;
           var jobCopy = state.gfile.status === 'ready' ? state.gfile.lines.join('\n') : null;
           f.note = !path ? 'This job isn\u2019t a file in ncSender\u2019s list, so it can only be kept with Save as.'
                  : (jobCopy !== null && !job.temp && jobCopy.replace(/\s+$/, '') !== text.replace(/\s+$/, ''))
                    ? 'Another plugin changed this file when ncSender loaded it. You are editing your original; ncSender runs the changed copy.' : '';
+          // what ncSender runs: this text, unless another plugin changed it on load
+          f.jobText = f.note && path ? null : (job.temp && path ? null : text);
+          if (job.temp && path && jobCopy !== null) f.jobText = jobCopy.replace(/\r\n?/g, '\n') === text ? text : null;
           var doc = new ED.CM.Doc(text, 'gcode-explorer');
           ED.docs.file = doc;
           if (ED.src === 'file' && ED.cm) { ED.cm.swapDoc(doc); ED.lines = null; }
@@ -307,8 +312,11 @@
            '<button ' + btn + ' id="gex-redo" onclick="grefEdDo(&quot;redo&quot;)" title="Redo (Ctrl+Y)" aria-label="Redo">' + ic('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>') + '</button>' +
            '<button ' + btn + ' id="gex-findbtn" onclick="grefEdFind()" title="Find and replace (Ctrl+F, Ctrl+H)">' + ic('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>') + ' Find &amp; replace</button>' +
            '<button ' + btn + ' onclick="grefEdDo(&quot;comment&quot;)" title="Comment out the selected lines, or bring them back (Ctrl+/)">( ) Comment</button>' +
+           '<button ' + btn + ' id="gex-toolsbtn" onclick="grefEdToolsMenu()" title="Change many lines at once: feeds, speeds, depths, decimals, units, tidying">' + ic('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>') + ' Tools &#9662;</button>' +
+           '<button ' + btn + ' id="gex-insbtn" onclick="grefEdInsertMenu()" title="Insert a ready-made block, or one of your own snippets">' + ic('<path d="M12 5v14M5 12h14"/>') + ' Insert &#9662;</button>' +
            '<button ' + btn + ' id="gex-keysbtn" onclick="grefEdKeys()" title="Big G-code keys for the touch screen">' + ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/>') + ' Keys</button>' +
            '<span style="flex:1"></span>' +
+           (isPaste ? '' : '<button ' + btn + ' id="gex-run" onclick="grefEdRun()" disabled>&#9654; Run from line</button>') +
            (isPaste ? '' : '<button ' + btn + ' onclick="grefEdReload()" title="Open the file from ncSender again">Reload</button>') +
            '</div>';
       h += '<div id="gex-find" class="gex-find" style="display:none"></div>';
@@ -322,10 +330,15 @@
       // right: definitions / problems / changes
       h += '<div style="flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;' +
            'border:1px solid var(--color-border,#333a45);border-radius:var(--radius-small,6px);overflow:hidden">';
+      h += '<div id="gex-pv" class="gex-pv' + (edPvOpen() ? '' : ' closed') + '"><div class="gex-pvh"><b>Preview</b>' +
+           '<span class="gex-pvkey"><i class="cut"></i>cutting <i class="rap"></i>rapid <i class="cur"></i>the cursor\u2019s lines</span>' +
+           '<span style="flex:1"></span><button class="gex-pvtog" id="gex-pvtog" onclick="grefEdPreview()"></button></div>' +
+           '<canvas id="gex-pvcv" class="gex-pvcv" title="Tap a move to go to its line"></canvas><div id="gex-travel" class="gex-travel"></div></div>';
       h += '<div class="gex-ptabs" id="gex-ptabs"></div>';
       h += '<div id="gref-exout" style="flex:1;overflow-y:auto;min-width:0;padding:8px"></div>';
       h += '<div id="gex-pbody" style="flex:1;overflow-y:auto;min-width:0;padding:8px;display:none"></div>';
       h += '</div></div>';
+      h += '<div id="gex-menu" class="gex-menu" style="display:none"></div>';
       h += '<div id="gex-modal" class="gex-ov" style="display:none"></div><div id="gex-toast" class="gex-toast" style="display:none"></div>';
       body.innerHTML = h;
       edKeysRow();
@@ -354,6 +367,26 @@
       if (ED.src === 'file' && (ED.file.status === 'idle' || ED.file.status === 'none' || ED.file.status === 'error' || !ED.docs.file || ED.docs.file.getValue() === '' && !ED.file.name)) edOpenFile(false);
       else edShowSlot();
       edNote(); edDirtyChip(); edApplyLock(); edSchedule(true); edStatus(); edDefNow();
+      edPvLayout();
+      var cv = document.getElementById('gex-pvcv');
+      if (cv) cv.onclick = edPvClick;
+      if (!ED.settings) edLoadSettings().then(function () { edTravel(); });
+      if (!ED.wired) {
+        ED.wired = true;
+        // a tap outside an open menu closes it
+        document.addEventListener('pointerdown', function (e) {
+          var m = document.getElementById('gex-menu');
+          if (!m || m.style.display === 'none') return;
+          var t = e.target;
+          if (m.contains(t) || (t.closest && (t.closest('#gex-toolsbtn') || t.closest('#gex-insbtn')))) return;
+          edMenuClose();
+        }, true);
+        window.addEventListener('resize', function () { if (ED.on) edPvSoon(); });
+      }
+    }
+    function edPvSoon() {
+      if (ED.pvRaf) return;
+      ED.pvRaf = (window.requestAnimationFrame || setTimeout)(function () { ED.pvRaf = null; edDrawPreview(); });
     }
 
     function edShowSlot() {
@@ -417,7 +450,8 @@
     function edApplyLock() {
       if (ED.cm) ED.cm.setOption('readOnly', ED.job.locked ? true : false);
       ['gex-commit', 'gex-saveas'].forEach(function (id) { var b = document.getElementById(id); if (b) b.disabled = ED.job.locked; });
-      edDirtyChip(); edNote(); edFindRow();
+      edDirtyChip(); edNote(); edFindRow(); edRunBtn();
+      ['gex-toolsbtn', 'gex-insbtn'].forEach(function (id) { var b = document.getElementById(id); if (b) b.disabled = ED.job.locked; });
     }
 
     function edStartPoll() {
@@ -439,13 +473,16 @@
                (n === null ? '' : '<span class="gex-n' + (warn ? ' warn' : '') + '">' + n + '</span>') + '</button>';
       }
       tabs.innerHTML = t('def', 'G-code Definitions', null) + t('prob', 'Problems', ED.probs.length, ne > 0) +
-                       (ED.src === 'file' ? t('chg', 'Changes', ED.hunks.length, false) : '');
+                       (ED.src === 'file' ? t('chg', 'Changes', ED.hunks.length, false) : '') +
+                       t('out', 'Outline', (ED.outline || []).length, false) + (ED.src === 'file' ? t('hist', 'History', null) : '');
       var out = document.getElementById('gref-exout'), pb = document.getElementById('gex-pbody');
-      if (ED.panel === 'chg' && ED.src !== 'file') ED.panel = 'def';
+      if ((ED.panel === 'chg' || ED.panel === 'hist') && ED.src !== 'file') ED.panel = 'def';
       out.style.display = ED.panel === 'def' ? '' : 'none';
       pb.style.display = ED.panel === 'def' ? 'none' : '';
       if (ED.panel === 'prob') pb.innerHTML = edProbHtml();
       else if (ED.panel === 'chg') pb.innerHTML = edChgHtml();
+      else if (ED.panel === 'out') pb.innerHTML = edOutlineHtml();
+      else if (ED.panel === 'hist') pb.innerHTML = edHistHtml();
     }
     window.grefEdPanel = function (p) { ED.panel = p; edPanel(); if (p === 'def') edDefNow(); };
 
@@ -497,8 +534,11 @@
       ED.probs = edCheck(lines);
       var base = edBaseline();
       ED.hunks = base === null || ED.file.status !== 'ready' ? [] : edDiff(base.split('\n'), lines);
+      ED.outline = edOutline(lines);
+      ED.parsed = edParse(lines);
       edMarks();
-      edPanel(); edStatus(); edDirtyChip();
+      edPanel(); edStatus(); edDirtyChip(); edRunBtn();
+      edDrawPreview(); edTravel();
     }
 
     var ED_MOTION = /^(0|1|2|3|38\.[2-5]|73|76|80|8[1-9])$/;
@@ -1034,7 +1074,7 @@
       var shown = ED.hunks.slice(0, 30).map(function (x) { return edHunkHtml(x, 0, false); }).join('') +
                   (ED.hunks.length > 30 ? '<div class="gex-hint">and ' + (ED.hunks.length - 30) + ' more changes.</div>' : '');
       edModal('<h3>Save over ' + esc(ED.file.name) + '?</h3>' +
-        '<p class="gex-sub">This replaces the file in ncSender\u2019s file list and loads it again as the job. The old version is kept as a backup. What changed:</p>' +
+        '<p class="gex-sub">This replaces the file in ncSender\u2019s file list and loads it again as the job. The old version is kept in History. What changed:</p>' +
         '<div class="gex-mb">' + edProbSummary() + shown + '</div>' +
         '<div class="gex-mf"><button class="gcfg-btn gex-b" onclick="grefEdModalClose()">Cancel</button>' +
         '<button class="gcfg-btn gex-b" onclick="grefEdSaveAs()">Save as a new file&hellip;</button>' +
@@ -1050,19 +1090,20 @@
         var now = String(j.content !== undefined ? j.content : j.Content || '').replace(/\r\n?/g, '\n');
         if (!overwrite && now !== ED.file.saved) {
           edModal('<h3>' + esc(ED.file.name) + ' changed on ncSender</h3>' +
-            '<p class="gex-sub">Someone saved or uploaded a different version since you opened it here. Saving now replaces that version with yours (it is kept as the backup).</p>' +
+            '<p class="gex-sub">Someone saved or uploaded a different version since you opened it here. Saving now replaces that version with yours (it is kept in History).</p>' +
             '<div class="gex-mf"><button class="gcfg-btn gex-b" onclick="grefEdModalClose()">Cancel</button>' +
             '<button class="gcfg-btn gex-b" onclick="grefEdSaveAs()">Save mine as a new file&hellip;</button>' +
             '<button class="gcfg-btn gex-b primary" id="gex-dosave" onclick="grefEdDoSave(true)">Save over it</button></div>');
           throw null;
         }
-        return edPost('/api/gcode-files/file/save', { path: ED_BACKUP_DIR + path, content: edOut(now) }).catch(function () { return null; });
+        return edHistKeep(path, edOut(now)).catch(function () { return null; });
       }).then(function () {
         return edPost('/api/gcode-files/file/save', { path: path, content: edOut(text) });
       }).then(function () {
         return edPost('/api/gcode-files/load', { path: path });
       }).then(function () {
         ED.file.saved = text;
+        ED.file.jobText = text;
         edAfterJobChange();
         edModalClose();
         edToast('Saved ' + ED.file.name + ' and loaded it in ncSender');
@@ -1150,6 +1191,7 @@
         var doc = fromPaste ? new ED.CM.Doc(text, 'gcode-explorer') : ED.docs.file;
         ED.docs.file = doc;
         ED.file.path = path; ED.file.name = name; ED.file.saved = text; ED.file.note = ''; ED.file.newer = null; ED.file.status = 'ready';
+        ED.file.jobText = text; ED.hist = null;
         if (fromPaste) { state.src = 'file'; ED.src = 'file'; }
         edAfterJobChange();
         edModalClose();
@@ -1184,7 +1226,9 @@
       var name = fromFile ? (ED.file.name || 'job.nc') : 'scratch.nc';
       var body = { content: edOut(edText()), filename: name };
       if (fromFile && ED.file.path) body.sourceFile = ED.file.path;
+      var sent = edText();
       edPost('/api/gcode-files/load-temp', body).then(function () {
+        ED.file.jobText = fromFile ? sent : null;
         edAfterJobChange();
         edModalClose();
         ED.busy = false;
@@ -1224,9 +1268,624 @@
     function edWantsEscape(e) {
       if (!ED.on || state.tab !== 'explain') return false;
       if (edModalOpen()) return true;
+      var mn = document.getElementById('gex-menu');
+      if (mn && mn.style.display !== 'none') { edMenuClose(); if (e) { e.stopPropagation(); e.preventDefault(); } return true; }
       if (ED.cm && ED.cm.state.completionActive) return true;
       var t = e && e.target;
       if (ED.find.open && t && t.closest && (t.closest('#gex-find') || t.closest('.CodeMirror'))) return true;
       return false;
     }
     /* ================= end of G-code Editor ================= */
+
+    /* ================= G-code Editor tools (preview, Tools, Insert, Outline, History, Run from line) ================= */
+    var ED_HIST_DIR = '.gcode-explorer/history/';
+    var ED_HIST_KEEP = 10;
+    var ED_FUNC_COMMENT = /^\(\s*(MSG|PRINT|DEBUG|LOG|ABORT|DONGLE|PLUGIN)\b/i;
+    function edLS(k, v) {
+      try { if (v === undefined) return window.localStorage ? localStorage.getItem('gex-' + k) : null; localStorage.setItem('gex-' + k, v); } catch (e) { return null; }
+    }
+
+    // plugin settings are stored whole, so read them and change only our part
+    function pluginSettingsSave(patch) {
+      var url = apiBase() + '/api/plugins/' + ED_PLUGIN + '/settings';
+      return fetch(url).then(function (r) { return r && r.ok ? r.json() : {}; }).catch(function () { return {}; })
+        .then(function (cur) {
+          var next = {}, k;
+          for (k in (cur || {})) next[k] = cur[k];
+          for (k in patch) next[k] = patch[k];
+          return fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
+        });
+    }
+    function edLoadSettings() {
+      if (ED.settings) return Promise.resolve(ED.settings);
+      return Promise.all([
+        fetch(apiBase() + '/api/plugins/' + ED_PLUGIN + '/settings').then(function (r) { return r && r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+        fetch(apiBase() + '/api/settings').then(function (r) { return r && r.ok ? r.json() : {}; }).catch(function () { return {}; })
+      ]).then(function (got) {
+        var snips = got[0] && got[0].snippets;
+        if (typeof snips === 'string') { try { snips = JSON.parse(snips); } catch (e) { snips = []; } }
+        var sz = parseFloat(got[1] && (got[1].safeZHeight !== undefined ? got[1].safeZHeight : got[1].SafeZHeight));
+        var up = got[1] && (got[1].unitsPreference || got[1].UnitsPreference) || '';
+        ED.settings = { snippets: Array.isArray(snips) ? snips : [], safeZ: isFinite(sz) ? sz : -5, inchApp: /imperial|inch/i.test(String(up)) };
+        return ED.settings;
+      });
+    }
+
+    /* ---------- reading words and modes on a line ---------- */
+    function edCode(line) { return line.replace(/\([^)]*\)?/g, ' ').replace(/;.*$/, ''); }
+    function edStep(st, line) {
+      var c = edCode(line).toUpperCase(), re = /G\s*0*(\d+(?:\.\d+)?)/g, m;
+      while ((m = re.exec(c)) !== null) {
+        var g = m[1];
+        if (g === '20') st.inch = true; else if (g === '21') st.inch = false;
+        else if (g === '90') st.abs = true; else if (g === '91') st.abs = false;
+        else if (g === '0' || g === '1' || g === '2' || g === '3') st.motion = +g;
+        else if (/^38\.\d$/.test(g) || g === '80') st.motion = -1;
+      }
+      st.g53 = /G\s*0*53(?!\.)/.test(c);
+      st.nonmove = /G\s*0*(4|10|28|30|92)(?![.\d])/.test(c) || /G\s*0*(28|30|92)\.\d/.test(c);
+      return st;
+    }
+    // call fn(letter, number text, st) for each word outside comments; it
+    // returns the word's replacement or null to keep it
+    function edMapWords(line, st, fn) {
+      if (/[#\[]/.test(edCode(line))) return line;
+      var out = '', i = 0, n = line.length, m;
+      while (i < n) {
+        var c = line.charAt(i);
+        if (c === '(') { var j = line.indexOf(')', i); if (j < 0) j = n - 1; out += line.slice(i, j + 1); i = j + 1; continue; }
+        if (c === ';') { out += line.slice(i); break; }
+        if (/[A-Za-z]/.test(c) && (m = /^([A-Za-z])(\s*)([+-]?(?:\d+\.?\d*|\.\d+))/.exec(line.slice(i)))) {
+          var r = fn(m[1].toUpperCase(), m[3], st);
+          out += r === null || r === undefined ? m[0] : r;
+          i += m[0].length; continue;
+        }
+        out += c; i++;
+      }
+      return out;
+    }
+    function edNum(v, dec) {
+      // round half away from zero on the decimal value (1.5875 -> 1.588), not its float
+      var a = Number(Math.abs(v).toPrecision(12));
+      var r = Number(Math.round(Number(a + 'e' + dec)) + 'e-' + dec) * (v < 0 ? -1 : 1);
+      var s = r.toFixed(dec);
+      if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+      return s === '-0' ? '0' : s;
+    }
+    function edDecOf(t) { var k = t.indexOf('.'); return k < 0 ? 0 : t.length - k - 1; }
+
+    /* ---------- Tools ---------- */
+    var ED_TOOLS = {
+      feed: { label: 'Scale feed rates', hint: 'F \u00d7 %', fields: [['pct', 'Feed rates to', '%', 80]],
+        map: function (o) { return function (L, t) { if (L !== 'F') return null; var v = parseFloat(t) * o.pct / 100; return 'F' + edNum(v, Math.max(edDecOf(t), v < 10 ? 2 : 1)); }; },
+        ok: function (o) { return o.pct > 0 && o.pct !== 100; } },
+      spindle: { label: 'Set spindle speed', hint: 'S', fields: [['rpm', 'Every spindle speed (S) above 0 becomes', 'rpm', 18000]],
+        map: function (o) { return function (L, t) { return L === 'S' && parseFloat(t) > 0 ? 'S' + edNum(o.rpm, 0) : null; }; },
+        ok: function (o) { return o.rpm > 0; } },
+      zshift: { label: 'Shift cut depths', hint: 'Z \u00b1', fields: [['dz', 'Move every cutting depth below zero by', 'units', -0.1]],
+        note: 'Negative goes deeper, positive shallower. Only cutting moves (G1, G2, G3) below Z0 in absolute mode change; rapids and the safe heights above the work don\u2019t.',
+        map: function (o) { return function (L, t, st) {
+          if (L !== 'Z' || !st.abs || st.g53 || st.nonmove || !(st.motion >= 1 && st.motion <= 3)) return null;
+          var v = parseFloat(t); if (!(v < 0)) return null;
+          var d = o.dz * (o.inch === st.inch ? 1 : (st.inch ? 1 / 25.4 : 25.4));
+          return 'Z' + edNum(v + d, Math.max(edDecOf(t), st.inch ? 4 : 3)); }; },
+        ok: function (o) { return o.dz !== 0; } },
+      round: { label: 'Round decimals', hint: 'X1.25000 \u2192 X1.25', fields: [['dec', 'Keep at most', 'decimals', 3]],
+        map: function (o) { return function (L, t) { return /[XYZIJKRABC]/.test(L) && edDecOf(t) > o.dec ? L + edNum(parseFloat(t), o.dec) : null; }; },
+        ok: function (o) { return o.dec >= 0 && o.dec <= 6; } },
+      units: { label: 'Convert inches to mm', hint: 'G20 \u2192 G21', fields: [],
+        note: 'Every distance and feed on lines in inches (after G20) is multiplied by 25.4, and G20 becomes G21. Lines already in mm stay as they are.',
+        map: function () { return function (L, t, st) {
+          if (L === 'G' && /^0*20$/.test(t)) return 'G21';
+          if (!st.inch) return null;
+          if (/[XYZIJKRQ]/.test(L) || L === 'F') return L + edNum(parseFloat(t) * 25.4, L === 'F' ? 1 : 3);
+          return null; }; },
+        ok: function () { return true; } },
+      strip: { label: 'Remove comments', hint: '( ) ;', fields: [], note: 'Comments that do something are kept: (MSG, \u2026), (PRINT, \u2026), (DEBUG, \u2026) and ncSender\u2019s (DONGLE\u2026) and (PLUGIN\u2026) lines.',
+        line: function (l) {
+          if (!/[(;]/.test(l)) return l;
+          var out = l.replace(/\([^)]*\)?/g, function (m) { return ED_FUNC_COMMENT.test(m) ? m : ''; }).replace(/;.*$/, '');
+          out = out.replace(/\s+$/, '');
+          return out.trim() ? out : (l.trim() ? null : l);
+        }, ok: function () { return true; } },
+      nums: { label: 'Remove line numbers', hint: 'N123', fields: [],
+        map: function () { return function (L) { return L === 'N' ? '' : null; }; }, tidy: true, ok: function () { return true; } },
+      blank: { label: 'Remove blank lines', hint: '', fields: [], line: function (l) { return l.trim() ? l : null; }, ok: function () { return true; } }
+    };
+    function edToolRange() {
+      var cm = ED.cm, a = cm.getCursor('from'), b = cm.getCursor('to');
+      if (b.line > a.line) { var r = edSelLines(); return { from: r[0], to: r[1], sel: true }; }
+      return { from: 0, to: cm.lineCount() - 1, sel: false };
+    }
+    function edToolRun(id, o) {
+      var T = ED_TOOLS[id], lines = edLines(), rg = edToolRange(), st = { inch: false, abs: true, motion: 0 };
+      for (var k = 0; k < rg.from; k++) edStep(st, lines[k]);
+      var out = [], changed = [], fn = T.map ? T.map(o) : null;
+      for (var i = rg.from; i <= rg.to; i++) {
+        var l = lines[i], nl;
+        if (T.line) nl = T.line(l);
+        else {
+          // the units tool reads the line in the units it was written in
+          var before = { inch: st.inch };
+          edStep(st, l);
+          var use = id === 'units' ? { inch: before.inch || st.inch, abs: st.abs, motion: st.motion, g53: st.g53, nonmove: st.nonmove } : st;
+          if (id === 'units' && /G\s*0*21(?!\d)/i.test(edCode(l))) use.inch = false;
+          nl = edMapWords(l, use, fn);
+          if (T.tidy) nl = nl.replace(/^\s+/, '');
+        }
+        if (nl !== null) out.push(nl);
+        if (nl !== l && changed.length < 2000000) changed.push([i, l, nl]);
+      }
+      return { rg: rg, out: out, changed: changed };
+    }
+    window.grefEdTool = function (id) {
+      edMenuClose();
+      if (!ED.cm || ED.job.locked) return;
+      if (id === 'comment') { edToggleComment(); return; }
+      if (id === 'dup') { edDupLine(); return; }
+      var T = ED_TOOLS[id], lines = edLines();
+      var first = { inch: false };
+      for (var i = 0; i < lines.length && i < 4000; i++) { var c = edCode(lines[i]).toUpperCase(); if (/G\s*0*20(?!\d)/.test(c)) { first.inch = true; break; } if (/G\s*0*21(?!\d)/.test(c)) break; }
+      var unit = first.inch ? 'in' : 'mm';
+      var rg = edToolRange();
+      var h = '<h3>' + esc(T.label) + '</h3><p class="gex-sub">' + (rg.sel ? 'On the <b>' + (rg.to - rg.from + 1) + ' selected lines</b>' : 'On the <b>whole file</b> (select lines first to change only those)') + '.</p><div class="gex-mb">';
+      T.fields.forEach(function (f) {
+        var dflt = f[3];
+        if (id === 'zshift' && first.inch) dflt = -0.005;
+        h += '<label class="gex-field">' + esc(f[1]) + '<span style="display:flex;align-items:center;gap:8px"><input class="gex-in gex-num" data-f="' + f[0] + '" type="number" step="any" value="' + dflt + '">' +
+             '<span>' + esc(f[2] === 'units' ? unit : f[2]) + '</span></span></label>';
+      });
+      if (T.note) h += '<div class="gex-hint">' + esc(T.note) + '</div>';
+      h += '<div id="gex-toolprev"></div></div><div class="gex-mf"><button class="gcfg-btn gex-b" onclick="grefEdModalClose()">Cancel</button>' +
+           '<button class="gcfg-btn gex-b primary" id="gex-toolgo">Apply</button></div>';
+      edModal(h, function (e) { if (e.key === 'Enter') { e.preventDefault(); var g = document.getElementById('gex-toolgo'); if (g && !g.disabled) g.click(); } });
+      var res = null;
+      function opts() {
+        var o = { inch: first.inch };
+        Array.prototype.forEach.call(document.querySelectorAll('#gex-modal .gex-num'), function (inp) { o[inp.getAttribute('data-f')] = parseFloat(inp.value); });
+        return o;
+      }
+      function update() {
+        var o = opts(), pv = document.getElementById('gex-toolprev'), go = document.getElementById('gex-toolgo');
+        if (!pv) return;
+        if (!T.ok(o)) { res = null; pv.innerHTML = '<div class="gex-hint">Enter a value to see what changes.</div>'; go.disabled = true; return; }
+        res = edToolRun(id, o);
+        var n = res.changed.length;
+        go.disabled = !n;
+        go.textContent = n ? 'Change ' + n + ' line' + (n === 1 ? '' : 's') : 'Nothing to change';
+        pv.innerHTML = '<div class="gex-hint"><b>' + n + '</b> line' + (n === 1 ? '' : 's') + ' will change' + (n ? '. The first few:' : '.') + '</div>' +
+          res.changed.slice(0, 6).map(function (c) {
+            return '<div class="gex-hunk"><div class="gex-hunk-h">Line ' + (c[0] + 1) + '</div><div class="gex-dl minus"><span>\u2212</span>' + esc(c[1]) + '</div>' +
+                   (c[2] === null ? '<div class="gex-dl">(line removed)</div>' : '<div class="gex-dl plus"><span>+</span>' + esc(c[2]) + '</div>') + '</div>';
+          }).join('');
+      }
+      Array.prototype.forEach.call(document.querySelectorAll('#gex-modal .gex-num'), function (inp) { inp.oninput = update; });
+      update();
+      var f0 = document.querySelector('#gex-modal .gex-num'); if (f0) { try { f0.focus(); f0.select(); } catch (e) {} }
+      document.getElementById('gex-toolgo').onclick = function () {
+        if (!res || !res.changed.length) return;
+        var cm = ED.cm, rg2 = res.rg;
+        var endCh = cm.getLine(rg2.to).length;
+        var txt = res.out.join('\n');
+        if (!res.out.length) {
+          // every line went: take the line break before or after with it
+          if (rg2.to < cm.lineCount() - 1) cm.replaceRange('', { line: rg2.from, ch: 0 }, { line: rg2.to + 1, ch: 0 }, '+gextool');
+          else if (rg2.from > 0) cm.replaceRange('', { line: rg2.from - 1, ch: cm.getLine(rg2.from - 1).length }, { line: rg2.to, ch: endCh }, '+gextool');
+          else cm.setValue('');
+        } else cm.replaceRange(txt, { line: rg2.from, ch: 0 }, { line: rg2.to, ch: endCh }, '+gextool');
+        edModalClose();
+        edToast(T.label + ': ' + res.changed.length + ' line' + (res.changed.length === 1 ? '' : 's') + ' changed. Undo takes it back.');
+        edSchedule(true);
+      };
+    };
+
+    /* ---------- Insert ---------- */
+    function edSnips(inch) {
+      var sz = ED.settings ? ED.settings.safeZ : -5;
+      var u = function (mm) { return edNum(inch ? mm / 25.4 : mm, inch ? 4 : 3); };
+      return [
+        ['pause', 'Pause with a message', 'M0', '(MSG, Check the clamps, then press Resume)\nM0'],
+        ['retract', 'Lift to safe height', 'G53 G0 Z', 'G53 G0 Z' + u(sz)],
+        ['dwell', 'Wait for the spindle', 'G4 P3', 'G4 P3'],
+        ['tool', 'Tool change block', 'M5 \u2026 M6 \u2026 M3', 'M5\nG53 G0 Z' + u(sz) + '\n(MSG, Next tool: T2)\nT2 M6\nS18000 M3\nG4 P3'],
+        ['probe', 'Probe Z with a touch plate', 'G38.2', '(Touch plate ' + (inch ? '0.5 in' : '12.7 mm') + ' thick: change P1 Z to yours)\nG91\nG38.2 Z-' + u(25) + ' F' + u(120) + '\nG0 Z' + u(1.5) +
+          '\nG38.2 Z-' + u(3) + ' F' + u(25) + '\nG10 L20 P1 Z' + u(12.7) + '\nG0 Z' + u(6) + '\nG90'],
+        ['note', 'Note for the operator', '(MSG, \u2026)', '(MSG, Flip the board over now)']
+      ];
+    }
+    function edMenuClose() {
+      var m = document.getElementById('gex-menu');
+      if (m) { m.style.display = 'none'; m.innerHTML = ''; }
+      ['gex-toolsbtn', 'gex-insbtn'].forEach(function (id) { var b = document.getElementById(id); if (b) b.classList.remove('on'); });
+    }
+    function edMenuOpen(btnId, html) {
+      var m = document.getElementById('gex-menu'), b = document.getElementById(btnId), host = document.getElementById('gref-body') || document.getElementById('gref-exwrap');
+      if (!m || !b || !host) return;
+      if (m.style.display !== 'none' && m.getAttribute('data-for') === btnId) { edMenuClose(); return; }
+      edMenuClose();
+      m.innerHTML = html;
+      m.setAttribute('data-for', btnId);
+      m.style.display = '';
+      // place it under its button, measured from whatever the menu is positioned in
+      var op = m.offsetParent || host, br = b.getBoundingClientRect(), hr = op.getBoundingClientRect();
+      var left = Math.max(0, Math.min(br.left - hr.left, hr.width - m.offsetWidth - 4));
+      m.style.left = left + 'px';
+      m.style.top = (br.bottom - hr.top + (op.scrollTop || 0) + 4) + 'px';
+      b.classList.add('on');
+    }
+    function edInchAtCursor() {
+      var st = modalAt(edLines(), ED.cm.getCursor().line);
+      return UNIT_WORD[st.units] === 'in';
+    }
+    window.grefEdToolsMenu = function () {
+      var it = function (id, label, hint) { return '<button class="gex-mi" onclick="grefEdTool(&quot;' + id + '&quot;)">' + esc(label) + '\u2026<small>' + esc(hint) + '</small></button>'; };
+      edMenuOpen('gex-toolsbtn', '<div class="gex-mh">Change numbers (the selected lines, or the whole file)</div>' +
+        it('feed', 'Scale feed rates', 'F \u00d7 %') + it('spindle', 'Set spindle speed', 'S') + it('zshift', 'Shift cut depths (deeper / shallower)', 'Z \u00b1') +
+        it('round', 'Round decimals', 'X1.25000 \u2192 X1.25') + it('units', 'Convert inches to mm', 'G20 \u2192 G21') +
+        '<div class="gex-mh">Tidy up</div>' + it('strip', 'Remove comments', '( )') + it('nums', 'Remove line numbers', 'N123') + it('blank', 'Remove blank lines', '') +
+        '<button class="gex-mi" onclick="grefEdTool(&quot;comment&quot;)">Comment / uncomment lines<small>Ctrl+/</small></button>' +
+        '<button class="gex-mi" onclick="grefEdTool(&quot;dup&quot;)">Duplicate lines<small>Ctrl+D</small></button>');
+    };
+    window.grefEdInsertMenu = function () {
+      edLoadSettings().then(function (s) {
+        var inch = edInchAtCursor();
+        var h = '<div class="gex-mh">Inserted below the cursor line, in ' + (inch ? 'inches' : 'mm') + '</div>';
+        edSnips(inch).forEach(function (x, i) { h += '<button class="gex-mi" onclick="grefEdInsert(' + i + ')">' + esc(x[1]) + '<small>' + esc(x[2]) + '</small></button>'; });
+        h += '<div class="gex-mh">Your snippets</div>';
+        if (!s.snippets.length) h += '<div class="gex-mnone">None yet: select lines, then use the button below.</div>';
+        s.snippets.forEach(function (x, i) { h += '<button class="gex-mi" onclick="grefEdInsert(' + (100 + i) + ')">' + esc(x.name) + '<small>' + esc(String(x.text).split('\n')[0].slice(0, 24)) + '</small></button>'; });
+        h += '<button class="gex-mi gex-mlink" onclick="grefEdSnipManage()">Add or remove your snippets\u2026</button>';
+        edMenuOpen('gex-insbtn', h);
+      });
+    };
+    window.grefEdInsert = function (i) {
+      edMenuClose();
+      var cm = ED.cm;
+      if (!cm || cm.getOption('readOnly')) return;
+      var text = i >= 100 ? String(ED.settings.snippets[i - 100].text) : edSnips(edInchAtCursor())[i][3];
+      var line = cm.getCursor().line, n = text.split('\n').length;
+      cm.replaceRange('\n' + text, { line: line, ch: cm.getLine(line).length }, null, '+gexinsert');
+      cm.setSelection({ line: line + 1, ch: 0 }, { line: line + n, ch: cm.getLine(line + n).length });
+      cm.focus();
+      edToast('Inserted ' + n + ' line' + (n === 1 ? '' : 's') + ' after line ' + (line + 1));
+    };
+    window.grefEdSnipManage = function () {
+      edMenuClose();
+      edLoadSettings().then(function (s) {
+        var r = edSelLines(), selText = ED.cm.getRange({ line: r[0], ch: 0 }, { line: r[1], ch: ED.cm.getLine(r[1]).length });
+        var h = '<h3>Your snippets</h3><p class="gex-sub">Blocks you use often. They are kept with the plugin\u2019s settings on ncSender, so every screen sees them.</p><div class="gex-mb">';
+        if (!s.snippets.length) h += '<div class="gex-hint">None yet.</div>';
+        s.snippets.forEach(function (x, i) {
+          h += '<div class="gex-vrow"><div><b>' + esc(x.name) + '</b><small>' + esc(String(x.text).split('\n').join(' \u00b7 ').slice(0, 90)) + '</small></div>' +
+               '<button class="gcfg-btn gex-b" onclick="grefEdSnipDel(' + i + ')">Remove</button></div>';
+        });
+        h += '<div class="gex-hint" style="margin-top:14px">New snippet from the ' + (r[1] - r[0] + 1) + ' selected line' + (r[1] > r[0] ? 's' : '') + ':</div>' +
+             '<pre class="gex-snippre">' + esc(selText.split('\n').slice(0, 8).join('\n')) + (r[1] - r[0] >= 8 ? '\n\u2026' : '') + '</pre>' +
+             '<label class="gex-field">Name<input class="gex-in" id="gex-snipname" placeholder="e.g. Vacuum on, wait" autocomplete="off"></label></div>' +
+             '<div class="gex-mf"><button class="gcfg-btn gex-b" onclick="grefEdModalClose()">Done</button>' +
+             '<button class="gcfg-btn gex-b primary" onclick="grefEdSnipAdd()"' + (selText.trim() ? '' : ' disabled') + '>Add snippet</button></div>';
+        edModal(h);
+        ED.snipText = selText;
+      });
+    };
+    function edSnipStore(list) {
+      ED.settings.snippets = list;
+      return pluginSettingsSave({ snippets: list }).then(function (r) { if (!r || !r.ok) throw new Error('not saved'); })
+        .catch(function () { edToast('Couldn\u2019t save your snippets on ncSender', true); });
+    }
+    window.grefEdSnipAdd = function () {
+      var nm = (document.getElementById('gex-snipname') || {}).value || '';
+      nm = nm.trim() || ED.snipText.split('\n')[0].slice(0, 30);
+      edSnipStore(ED.settings.snippets.concat([{ name: nm, text: ED.snipText }])).then(function () { window.grefEdSnipManage(); edToast('Snippet \u201c' + nm + '\u201d added to Insert'); });
+    };
+    window.grefEdSnipDel = function (i) {
+      var list = ED.settings.snippets.slice(); list.splice(i, 1);
+      edSnipStore(list).then(function () { window.grefEdSnipManage(); });
+    };
+
+    /* ---------- Outline and folding ---------- */
+    function edOutline(lines) {
+      var out = [], prevComment = false, lastTool = null, starts = [];
+      for (var i = 0; i < lines.length && out.length < 1000; i++) {
+        var l = lines[i], t = l.trim();
+        if (!t) { prevComment = false; continue; }
+        var onlyComment = /^\([^)]*\)\s*$/.test(t) || /^;/.test(t);
+        if (onlyComment) {
+          if (!prevComment && !ED_FUNC_COMMENT.test(t)) out.push({ line: i, kind: 'op', label: t.replace(/^[(;]\s*|\s*\)$/g, '') });
+          prevComment = true; continue;
+        }
+        prevComment = false;
+        var c = edCode(l).toUpperCase(), tm = /T\s*0*(\d+)/.exec(c);
+        if (/M\s*0*6(?!\d)/.test(c) || (tm && /M\s*0*6/.test(c))) {
+          var tool = tm ? 'T' + tm[1] : (lastTool || 'tool');
+          // a heading just above the tool change names it
+          var prev = out.length ? out[out.length - 1] : null;
+          if (prev && prev.kind === 'op' && i - prev.line <= 3) { prev.kind = 'tool'; prev.tool = tool; }
+          else out.push({ line: i, kind: 'tool', label: 'Tool change', tool: tool });
+          lastTool = tool;
+        } else if (tm) lastTool = 'T' + tm[1];
+      }
+      out.forEach(function (o) { starts.push(o.line); });
+      ED.outStarts = starts;
+      return out;
+    }
+    function edFoldRange(cm, start) {
+      var s = ED.outStarts || [], lo = 0, hi = s.length - 1, k = -1;
+      while (lo <= hi) { var mid = (lo + hi) >> 1; if (s[mid] === start.line) { k = mid; break; } if (s[mid] < start.line) lo = mid + 1; else hi = mid - 1; }
+      if (k < 0) return null;
+      var end = k + 1 < s.length ? s[k + 1] - 1 : cm.lastLine();
+      while (end > start.line && !cm.getLine(end).trim()) end--;
+      if (end <= start.line) return null;
+      return { from: ED.CM.Pos(start.line, cm.getLine(start.line).length), to: ED.CM.Pos(end, cm.getLine(end).length) };
+    }
+    function edOutlineHtml() {
+      var o = ED.outline || [];
+      if (!o.length) return '<div class="gref-empty">No tool changes or operation headings found. Headings are comment lines such as (2D Contour1) that start a block.</div>';
+      var cur = ED.cm ? ED.cm.getCursor().line : 0, at = -1;
+      o.forEach(function (x, i) { if (x.line <= cur) at = i; });
+      var h = '<div class="gex-hint" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Tap one to go there. ' +
+        '<button class="gcfg-btn gex-b" onclick="grefEdToolJump(-1)">&#9650; Previous tool change</button>' +
+        '<button class="gcfg-btn gex-b" onclick="grefEdToolJump(1)">&#9660; Next tool change</button>' +
+        '<button class="gcfg-btn gex-b" onclick="grefEdFoldAll(true)">Fold all</button><button class="gcfg-btn gex-b" onclick="grefEdFoldAll(false)">Unfold all</button></div>';
+      o.slice(0, 500).forEach(function (x, i) {
+        h += '<div class="gex-oline' + (x.kind === 'tool' ? ' tool' : '') + (i === at ? ' here' : '') + '" onclick="grefEdGo(' + x.line + ',0)">' +
+             (x.kind === 'tool' ? '<span class="gex-otool">' + esc(x.tool) + '</span>' : '<span class="gex-oop"></span>') +
+             '<span class="gex-olabel">' + esc(x.label) + '</span><span class="gex-dim">' + (x.line + 1) + '</span></div>';
+      });
+      return h;
+    }
+    window.grefEdToolJump = function (d) {
+      var cm = ED.cm; if (!cm) return;
+      var cur = cm.getCursor().line, t = (ED.outline || []).filter(function (x) { return x.kind === 'tool'; });
+      var hit = d > 0 ? t.filter(function (x) { return x.line > cur; })[0] : t.filter(function (x) { return x.line < cur; }).pop();
+      if (hit) edGoLine(hit.line); else edToast(d > 0 ? 'No tool change after this line' : 'No tool change before this line');
+    };
+    window.grefEdFoldAll = function (fold) {
+      var cm = ED.cm; if (!cm || !cm.foldCode) return;
+      cm.operation(function () { (ED.outStarts || []).forEach(function (l) { cm.foldCode(ED.CM.Pos(l, 0), { rangeFinder: edFoldRange, scanUp: false }, fold ? 'fold' : 'unfold'); }); });
+    };
+
+    /* ---------- Preview (a small map of the moves) and the travel check ---------- */
+    function edParse(lines) {
+      var st = { inch: false, abs: true, motion: 0 }, x = 0, y = 0, z = 0;
+      var seg = [], lineOf = [], box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
+      var cut = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, z0: Infinity };
+      var MAX = 400000;
+      for (var i = 0; i < lines.length; i++) {
+        var l = lines[i];
+        if (!l || l.charAt(0) === '(' && /^\([^)]*\)\s*$/.test(l)) continue;
+        var c = edCode(l).toUpperCase();
+        if (!c.trim() || /[#\[]/.test(c) || c.charAt(0) === '$') continue;
+        edStep(st, l);
+        if (st.g53 || st.nonmove || st.motion < 0) continue;
+        var w = {}, re = /([XYZIJKR])\s*([+-]?(?:\d+\.?\d*|\.\d+))/g, m;
+        while ((m = re.exec(c)) !== null) w[m[1]] = parseFloat(m[2]) * (st.inch ? 25.4 : 1);
+        if (!('X' in w) && !('Y' in w) && !('Z' in w)) continue;
+        var nx = 'X' in w ? (st.abs ? w.X : x + w.X) : x, ny = 'Y' in w ? (st.abs ? w.Y : y + w.Y) : y, nz = 'Z' in w ? (st.abs ? w.Z : z + w.Z) : z;
+        var kind = st.motion === 0 ? 0 : 1;
+        if ((st.motion === 2 || st.motion === 3) && ('I' in w || 'J' in w || 'R' in w)) {
+          var cx, cy, r;
+          if ('R' in w && !('I' in w) && !('J' in w)) {
+            var dx = nx - x, dy = ny - y, dd = Math.sqrt(dx * dx + dy * dy); r = Math.abs(w.R);
+            var hgt = Math.sqrt(Math.max(0, r * r - dd * dd / 4)) * ((st.motion === 2) === (w.R > 0) ? -1 : 1);
+            cx = x + dx / 2 - hgt * dy / (dd || 1); cy = y + dy / 2 + hgt * dx / (dd || 1);
+          } else { cx = x + (w.I || 0); cy = y + (w.J || 0); r = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)); }
+          var a0 = Math.atan2(y - cy, x - cx), a1 = Math.atan2(ny - cy, nx - cx), sw = a1 - a0;
+          if (st.motion === 2) { if (sw >= 0) sw -= 2 * Math.PI; } else if (sw <= 0) sw += 2 * Math.PI;
+          var steps = Math.max(2, Math.min(64, Math.ceil(Math.abs(sw) * Math.max(r, 1) / 2)));
+          var px = x, py = y, pz = z;
+          for (var s = 1; s <= steps; s++) {
+            var a = a0 + sw * s / steps, qx = s === steps ? nx : cx + r * Math.cos(a), qy = s === steps ? ny : cy + r * Math.sin(a), qz = z + (nz - z) * s / steps;
+            if (seg.length < MAX * 6) { seg.push(px, py, pz, qx, qy, 1); lineOf.push(i); }
+            grow(qx, qy, qz, 1); px = qx; py = qy; pz = qz;
+          }
+        } else {
+          if (seg.length < MAX * 6) { seg.push(x, y, z, nx, ny, kind); lineOf.push(i); }
+          grow(nx, ny, nz, kind);
+          if (kind) grow(x, y, z, 1);
+        }
+        x = nx; y = ny; z = nz;
+      }
+      function grow(px, py, pz, k) {
+        if (px < box.x0) box.x0 = px; if (px > box.x1) box.x1 = px; if (py < box.y0) box.y0 = py; if (py > box.y1) box.y1 = py;
+        if (pz < box.z0) box.z0 = pz; if (pz > box.z1) box.z1 = pz;
+        if (k) { if (px < cut.x0) cut.x0 = px; if (px > cut.x1) cut.x1 = px; if (py < cut.y0) cut.y0 = py; if (py > cut.y1) cut.y1 = py; if (pz < cut.z0) cut.z0 = pz; }
+      }
+      return { seg: seg, lineOf: lineOf, box: box, cut: cut };
+    }
+    function edPvOpen() { return edLS('preview') !== '0'; }
+    window.grefEdPreview = function () {
+      edLS('preview', edPvOpen() ? '0' : '1');
+      edPvLayout();
+      edDrawPreview();
+    };
+    function edPvLayout() {
+      var pv = document.getElementById('gex-pv'), open = edPvOpen();
+      if (!pv) return;
+      pv.classList.toggle('closed', !open);
+      var t = document.getElementById('gex-pvtog');
+      if (t) t.innerHTML = open ? 'Hide &#9650;' : 'Show &#9660;';
+    }
+    function edDrawPreview() {
+      var cv = document.getElementById('gex-pvcv');
+      if (!cv || !edPvOpen() || !ED.parsed) return;
+      var P = ED.parsed, r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      if (!r.width || !r.height) return;
+      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+      var g = cv.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, r.width, r.height);
+      var b = P.box;
+      if (!(b.x1 >= b.x0)) { g.fillStyle = '#93a2b4'; g.font = '13px system-ui'; g.fillText('No moves to draw yet.', 12, 22); return; }
+      var pad = 14, w = Math.max(b.x1 - b.x0, 0.001), h = Math.max(b.y1 - b.y0, 0.001);
+      var k = Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h);
+      var ox = pad + (r.width - 2 * pad - w * k) / 2 - b.x0 * k, oy = r.height - pad - (r.height - 2 * pad - h * k) / 2 + b.y0 * k;
+      ED.pvMap = { k: k, ox: ox, oy: oy };
+      var X = function (v) { return ox + v * k; }, Y = function (v) { return oy - v * k; };
+      var s = P.seg, n = s.length / 6, i;
+      // work zero
+      g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(X(0) - 8, Y(0)); g.lineTo(X(0) + 8, Y(0)); g.moveTo(X(0), Y(0) - 8); g.lineTo(X(0), Y(0) + 8); g.stroke();
+      g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,140,0,0.55)'; g.beginPath();
+      for (i = 0; i < n; i++) if (!s[i * 6 + 5]) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
+      g.stroke(); g.setLineDash([]);
+      g.strokeStyle = IS_LIGHT ? '#2E86C1' : '#56b6e6'; g.lineWidth = 1.2; g.beginPath();
+      for (i = 0; i < n; i++) if (s[i * 6 + 5]) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
+      g.stroke();
+      // the lines the cursor is on, and where the tool is then
+      if (ED.cm) {
+        var a = ED.cm.getCursor('from').line, z = ED.cm.getCursor('to').line, lo = P.lineOf, last = -1;
+        g.strokeStyle = IS_LIGHT ? '#111' : '#fff'; g.lineWidth = 3; g.beginPath();
+        for (i = 0; i < n; i++) {
+          if (lo[i] > z) break;
+          if (lo[i] >= a) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
+          last = i;
+        }
+        g.stroke();
+        if (last >= 0) {
+          g.fillStyle = '#10b981'; g.beginPath(); g.arc(X(s[last * 6 + 3]), Y(s[last * 6 + 4]), 5, 0, 2 * Math.PI); g.fill();
+          g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
+        }
+      }
+    }
+    function edPvClick(e) {
+      var P = ED.parsed, M = ED.pvMap, cv = document.getElementById('gex-pvcv');
+      if (!P || !M || !cv) return;
+      var r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+      var s = P.seg, n = s.length / 6, best = -1, bd = 20 * 20;
+      for (var i = 0; i < n; i++) {
+        var x0 = M.ox + s[i * 6] * M.k, y0 = M.oy - s[i * 6 + 1] * M.k, x1 = M.ox + s[i * 6 + 3] * M.k, y1 = M.oy - s[i * 6 + 4] * M.k;
+        var dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((mx - x0) * dx + (my - y0) * dy) / L)) : 0;
+        var ex = x0 + t * dx - mx, ey = y0 + t * dy - my, d = ex * ex + ey * ey;
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best >= 0) edGoLine(P.lineOf[best]);
+    }
+    // the job against the machine's travel ($130-$132), from the current work zero
+    function edTravel() {
+      var el = document.getElementById('gex-travel');
+      if (!el || !ED.parsed) return;
+      var P = ED.parsed, b = P.box, inch = typeof appUnitsInch === 'function' ? appUnitsInch() : false;
+      var fmt = function (mm) { return inch ? edNum(mm / 25.4, 3) + ' in' : edNum(mm, 1) + ' mm'; };
+      if (!(b.x1 >= b.x0)) { el.innerHTML = ''; return; }
+      var size = 'Job: ' + fmt(b.x1 - b.x0) + ' \u00d7 ' + fmt(b.y1 - b.y0) + (P.cut.z0 < 0 && isFinite(P.cut.z0) ? ', cuts to Z' + (inch ? edNum(P.cut.z0 / 25.4, 4) : edNum(P.cut.z0, 2)) : '');
+      var proto = MACHINE.protocol, v = MACHINE.values || {};
+      var T = [parseFloat(v[130]), parseFloat(v[131]), parseFloat(v[132])];
+      if (!(proto === 'grblhal' || proto === 'grbl') || !(T[0] > 0 && T[1] > 0)) { el.innerHTML = esc(size) + ' <span class="gex-dim">\u00b7 machine travel not known</span>'; return; }
+      var now = Date.now();
+      var go = function (wco) {
+        var lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1], bad = [];
+        ['X', 'Y', 'Z'].forEach(function (ax, i) {
+          if (!(T[i] > 0) || !isFinite(lo[i])) return;
+          var mlo = lo[i] + wco[i], mhi = hi[i] + wco[i];
+          if (mhi > 0.01) bad.push(ax + ' goes ' + fmt(mhi) + ' past the ' + (ax === 'Z' ? 'top' : 'end') + ' of its travel');
+          if (mlo < -T[i] - 0.01) bad.push(ax + ' goes ' + fmt(-T[i] - mlo) + ' past the ' + (ax === 'Z' ? 'bottom' : 'start') + ' of its travel');
+        });
+        el.innerHTML = esc(size) + ' \u00b7 ' + (bad.length
+          ? '<span class="gex-tbad">&#9650; ' + esc(bad.join('; ')) + ', from the current work zero</span>'
+          : '<span class="gex-tok">&#10003; fits the machine\u2019s travel from the current work zero</span>');
+      };
+      if (ED.wco && now - ED.wco.at < 5000) return go(ED.wco.v);
+      fetch(apiBase() + '/api/server-state').then(function (r) { return r.json(); }).then(function (s) {
+        var ms = s && (s.machineState || s.MachineState) || {};
+        var parse = function (t) { return String(t || '').split(',').map(parseFloat); };
+        var wco = ms.WCO ? parse(ms.WCO) : null;
+        if (!wco && ms.MPos && ms.WPos) { var mp = parse(ms.MPos), wp = parse(ms.WPos); wco = [mp[0] - wp[0], mp[1] - wp[1], mp[2] - wp[2]]; }
+        if (!wco || wco.some(function (x) { return !isFinite(x); })) { el.innerHTML = esc(size) + ' <span class="gex-dim">\u00b7 work zero not known</span>'; return; }
+        ED.wco = { at: Date.now(), v: wco };
+        go(wco);
+      }).catch(function () { el.innerHTML = esc(size); });
+    }
+    function appUnitsInch() { return ED.settings ? !!ED.settings.inchApp : false; }
+
+    /* ---------- Run from line ---------- */
+    // only when the editor holds exactly what ncSender runs, so line numbers match
+    function edMatchesJob() {
+      return ED.on && ED.src === 'file' && ED.cm && typeof ED.file.jobText === 'string' && ED.cm.getValue('\n') === ED.file.jobText;
+    }
+    function edRunBtn() {
+      var b = document.getElementById('gex-run');
+      if (!b || !ED.cm) return;
+      var ok = edMatchesJob() && !ED.job.locked;
+      b.disabled = !ok;
+      b.innerHTML = '&#9654; Run from line <b>' + (ED.cm.getCursor().line + 1) + '</b>';
+      b.title = ok ? 'Start the job at the cursor line: the Explorer shows how it will resume before anything moves'
+        : ED.job.locked ? 'A job is running' : 'Commit to job or Save first, so ncSender runs what you see here';
+    }
+    window.grefEdRun = function () {
+      if (!edMatchesJob()) return;
+      var line = ED.cm.getCursor().line;
+      window.grefOpenInNavigator(line);
+      // once the Explorer has the line, open its Start from line check (nothing moves until it is confirmed there)
+      var tries = 0;
+      (function attempt() {
+        var btn = document.getElementById('gn-sfl-btn'), panel = document.getElementById('gn-sfl-panel'), inp = document.getElementById('gn-line-input');
+        if (panel && panel.style.display !== 'none') return;
+        if (btn && inp && inp.value === String(line + 1) && tries > 2) btn.click();
+        if (++tries < 40) setTimeout(attempt, 400);
+      })();
+    };
+
+    /* ---------- History: earlier saves, kept out of ncSender's file list ---------- */
+    function edHistDir(path) { return ED_HIST_DIR + path + '/'; }
+    function edHistIndex(path) {
+      return fetch(apiBase() + '/api/gcode-files/file?path=' + encodeURIComponent(edHistDir(path) + 'index.json'))
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (j) { var list = []; try { list = JSON.parse(j && (j.content !== undefined ? j.content : j.Content) || '[]'); } catch (e) {} return Array.isArray(list) ? list : []; })
+        .catch(function () { return []; });
+    }
+    function edStamp(d) {
+      var p = function (x) { return (x < 10 ? '0' : '') + x; };
+      return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) +
+             '-' + ('00' + d.getMilliseconds()).slice(-3);
+    }
+    // keep the version a Save replaces
+    function edHistKeep(path, content) {
+      var d = new Date(), name = edStamp(d) + '.nc', dir = edHistDir(path);
+      return edPost('/api/gcode-files/file/save', { path: dir + name, content: content }).then(function () {
+        return edHistIndex(path);
+      }).then(function (list) {
+        list.unshift({ file: name, at: d.toISOString(), lines: content.split('\n').length });
+        var drop = list.slice(ED_HIST_KEEP);
+        list = list.slice(0, ED_HIST_KEEP);
+        drop.forEach(function (x) { edPost('/api/gcode-files/file/delete', { path: dir + x.file }).catch(function () {}); });
+        ED.hist = { path: path, list: list };
+        return edPost('/api/gcode-files/file/save', { path: dir + 'index.json', content: JSON.stringify(list, null, 1) });
+      });
+    }
+    function edHistHtml() {
+      if (ED.src !== 'file' || !ED.file.path) return '<div class="gref-empty">History is kept for files in ncSender\u2019s list. Use Save as first.</div>';
+      if (!ED.hist || ED.hist.path !== ED.file.path) {
+        edHistIndex(ED.file.path).then(function (list) { ED.hist = { path: ED.file.path, list: list }; if (ED.panel === 'hist') edPanel(); });
+        return '<div class="gex-hint">Reading the history&hellip;</div>';
+      }
+      var list = ED.hist.list;
+      if (!list.length) return '<div class="gref-empty">No earlier versions yet. Each Save keeps the version it replaces here (the last ' + ED_HIST_KEEP + '), out of ncSender\u2019s file list.</div>';
+      var h = '<div class="gex-hint">The versions your Saves replaced, newest first. Restore puts one in the editor; nothing changes on ncSender until you save.</div>';
+      list.forEach(function (x, i) {
+        var d = new Date(x.at);
+        h += '<div class="gex-vrow"><div><b>' + esc(isNaN(d) ? x.file : d.toLocaleString()) + '</b><small>' + (x.lines || '?') + ' lines</small></div>' +
+             '<button class="gcfg-btn gex-b" onclick="grefEdHist(' + i + ',0)">Compare</button>' +
+             '<button class="gcfg-btn gex-b"' + (ED.job.locked ? ' disabled' : '') + ' onclick="grefEdHist(' + i + ',1)">Restore</button></div>';
+      });
+      return h + '<div id="gex-histcmp"></div>';
+    }
+    window.grefEdHist = function (i, restore) {
+      var x = ED.hist && ED.hist.list[i];
+      if (!x) return;
+      fetch(apiBase() + '/api/gcode-files/file?path=' + encodeURIComponent(edHistDir(ED.hist.path) + x.file)).then(edJson).then(function (j) {
+        var text = String(j.content !== undefined ? j.content : j.Content || '').replace(/\r\n?/g, '\n');
+        if (restore) {
+          var cm = ED.cm, last = cm.lastLine();
+          cm.replaceRange(text, { line: 0, ch: 0 }, { line: last, ch: cm.getLine(last).length }, '+gexrestore');
+          edToast('Restored the version from ' + new Date(x.at).toLocaleString() + '. Save to keep it, or Undo.');
+          edSchedule(true);
+          return;
+        }
+        var hunks = edDiff(text.split('\n'), edLines());
+        var el = document.getElementById('gex-histcmp');
+        if (el) el.innerHTML = '<div class="gex-hint" style="margin-top:12px"><b>That version \u2192 now:</b> ' + hunks.length + ' change' + (hunks.length === 1 ? '' : 's') + '</div>' +
+          hunks.slice(0, 60).map(function (hk) { return edHunkHtml(hk, 0, false); }).join('');
+      }).catch(function () { edToast('Couldn\u2019t read that version from ncSender', true); });
+    };
+    /* ================= end of G-code Editor tools ================= */

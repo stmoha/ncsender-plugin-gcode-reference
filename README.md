@@ -26,7 +26,7 @@ A bare `?` (grblHAL's real-time status query) is never intercepted, and job/macr
 
 **Explorer tab** — an interactive 2D map of the loaded toolpath. Snap to G-code lines graphically and jog the machine to them with safe-Z handling, trace a rubber-band outline of the cut area, and unwrap 4th-axis jobs to see rotary toolpaths flat. Everything it shows and sends follows ncSender's Metric/Imperial setting, whatever units the file uses. Open **Tools → G-code Explorer** and pick the Explorer tab.
 
-**G-code tab (explain a line)** — paste a whole program, or use the loaded file, and every line gets a word-by-word breakdown. Handles `$J=` jog bodies, `$110=5000` setting writes, FluidNC `$Long/Names`, `G10 L2`/`L20` combos, `G01`→`G1` normalization, parameter assignments, `(MSG, …)` / `(PRINT, …)` / `NCSENDER_PAUSE` comments, and both comment styles. With a controller connected, lines it can't run are flagged. Each line also shows the modes it runs under, read from the lines before it (mm/inch, absolute/relative, work or machine coordinates, feed mode), and calls out what it inherits: a repeated motion mode, a carried-over feed, a cut with the spindle off, an active G92 offset.
+**G-code Editor tab** — the loaded file, or a scratch pad, explained line by line and editable. **View** works like a reader: tap a line and every word gets a breakdown (`$J=` jog bodies, `$110=5000` setting writes, FluidNC `$Long/Names`, `G10 L2`/`L20`, parameter assignments, `(MSG, …)` / `NCSENDER_PAUSE` comments), with the modes it runs under and what it inherits from earlier lines. **Edit** opens the file as stored on ncSender (not the copy other plugins changed on load) in a code editor: definitions follow the cursor, problems are checked as you type (G4 seconds, rapids into uncut material, no feed, arcs without a centre, codes your controller can't run), find and replace, code suggestions, touch keys, Tools that change many lines at once (feeds, spindle speed, cut depths, rounding, inches to mm, tidying), Insert with your own snippets, an Outline of operations and tool changes with folding, a preview map with a travel check against `$130`–`$132`, Run from line, and History of earlier saves. **Save**, **Save as** and **Commit to job** (run it without changing the file); editing locks while a job runs. The editor is [CodeMirror 5](https://codemirror.net/5/) (MIT), shipped unchanged in `vendor/codemirror/`.
 
 **Manual tab** — the [official ncSender manual](https://siganberg.github.io/ncSender.manual/) embedded right in the dialog, with Back, Forward and Home buttons.
 
@@ -34,7 +34,9 @@ A bare `?` (grblHAL's real-time status query) is never intercepted, and job/macr
 
 **Settings tab** — terminal-lookup options, the keyboard shortcut that opens G-code Explorer (shared with ncSender's Settings → Controls), plus full source attribution and controller-applicability notes.
 
-**Portrait screens** — on a portrait display such as ncSender's 1080×1920 kiosk, the G-code tab stacks the file above its definitions and the Explorer puts the map on top with its controls in a row beneath; landscape keeps the side-by-side layout.
+**Full screen** — the plugin fills the screen on every tab, with its own title bar (icon, version, Manual link, Close).
+
+**Portrait screens** — on a portrait display such as ncSender's 1080×1920 kiosk, the G-code Editor stacks the file above its definitions and the Explorer puts the map on top with its controls in a row beneath; landscape keeps the side-by-side layout.
 
 ## Installation
 
