@@ -29,6 +29,20 @@
     /* hosted as a tab: fill the host pane; the map flexes to the space */
     width: 100%; max-width: none; flex: 1 1 auto; min-height: 0;
     display: flex; flex-direction: column; padding: 0 12px 10px; }
+  /* ncSender's keyboard jogging works on this tab only: say so (filled in by dialog-core) */
+  .gn-keys-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto;
+    margin: 0 0 5px; padding: 4px 10px; font-size: 12.5px; line-height: 1.35;
+    border-radius: 6px; border: 1px solid rgba(233, 196, 106, 0.55);
+    background: rgba(233, 196, 106, 0.12); color: var(--color-text-primary, #e8eaed); }
+  .gn-keys-note:empty { display: none; }
+  .gn-keys-note b { color: #e9c46a; }
+  body.theme-light .gn-keys-note b { color: #8a5a00; }
+  body.theme-light .gn-keys-note { border-color: rgba(176, 120, 0, 0.5); background: rgba(233, 196, 106, 0.18); }
+  .gn-keys-note.gn-keys-off { border-color: var(--gn-border); background: transparent; opacity: 0.85; }
+  .gn-keys-note > span { flex: 1 1 auto; min-width: 0; }
+  .gn-keys-note .gn-keys-link { flex: 0 0 auto; background: transparent !important; border: 1px solid var(--gn-border) !important;
+    color: var(--color-accent, #10b981) !important; padding: 2px 8px !important; border-radius: 5px !important;
+    font-size: 12px !important; cursor: pointer; text-decoration: underline; min-height: 0 !important; }
   #gn-header-strip { display: flex; align-items: center; gap: 10px; min-height: 22px; margin: 2px 0 5px; flex: 0 0 auto; }
   #gn-root * { box-sizing: border-box; }
   /* High-contrast selection color used for the selected vertex + list row */
@@ -239,6 +253,8 @@
       </span>
     </span>
   </div>
+
+  <div class="gn-keys-note" id="gn-keys-note"></div>
 
   <div class="gn-layout">
     <div class="gn-map-col">
