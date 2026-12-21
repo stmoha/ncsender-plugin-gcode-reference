@@ -122,7 +122,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   check('Explorer: the dialog carries no editor mark', await p.evaluate(() => !document.getElementById('gref-root').classList.contains('monaco-editor')));
   const note = () => p.evaluate(() => { const n = document.getElementById('gn-keys-note'); return n && n.offsetParent ? n.textContent : ''; });
   let t = await note();
-  check('Explorer: note says keyboard jogging is on, with the keys', /Keyboard jogging is on/.test(t) && /X \u2190 \u2192/.test(t) && /Y \u2193 \u2191/.test(t) && /Z PgDn PgUp/.test(t) && /Settings \u203a Controls/.test(t), t);
+  check('Explorer: note says keyboard jogging is on, with the keys', /Keyboard jogging on/.test(t) && /X \u2190 \u2192/.test(t) && /Y \u2193 \u2191/.test(t) && /Z PgDn PgUp/.test(t) && /Settings \u203a Controls/.test(t), t);
   await p.screenshot({ path: path.join(OUT, 'keys-note.png'), clip: { x: 100, y: 40, width: 1300, height: 200 } });
 
   // a key changed in Settings > Controls shows up
@@ -133,7 +133,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await p.evaluate(() => window.dispatchEvent(new CustomEvent('settings-changed', { detail: { keyboard: { shortcutsEnabled: false } } })));
   await p.waitForTimeout(100);
   t = await note();
-  check('shortcuts switched off: the note says so', /Keyboard jogging is off/.test(t), t);
+  check('shortcuts switched off: the note says so', /Keyboard jogging is off|Keyboard jogging off/.test(t), t);
   await p.evaluate(() => window.dispatchEvent(new CustomEvent('settings-changed', { detail: { keyboard: { shortcutsEnabled: true }, keyboardBindings: { JogXPlus: 'ArrowRight' } } })));
 
   // back to another tab: held back again

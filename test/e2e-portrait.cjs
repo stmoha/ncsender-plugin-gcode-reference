@@ -97,8 +97,9 @@ let fails = 0; const check = (n, ok, d) => { console.log((ok ? 'PASS ' : 'FAIL '
   await p.evaluate(() => grefSwitchTab('navigator')); await p.waitForTimeout(1500);
   const ex = () => p.evaluate(() => { const m = document.querySelector('.gn-map-wrap').getBoundingClientRect(), s = document.getElementById('gn-line-svg').getBoundingClientRect();
     const boxes = [...document.querySelectorAll('.gn-controls-scroll > .gn-panel-box')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width)]; });
-    const lg = document.getElementById('gn-legend').getBoundingClientRect(); const items = [...document.querySelectorAll('#gn-legend > span')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height);
-    return { mw: m.width, mh: m.height, sw: s.width, sh: s.height, my: m.y, boxes, legendH: lg.height, maxItemH: Math.max(...items), draw: (() => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; document.querySelectorAll('#gn-line-svg path, #gn-line-svg polyline, #gn-line-svg line').forEach(e => { const r = e.getBoundingClientRect(); if (!r.width && !r.height) return; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }); return { inside: x0 >= s.x - 1 && y0 >= s.y - 1 && x1 <= s.right + 1 && y1 <= s.bottom + 1, fill: Math.max((x1 - x0) / s.width, (y1 - y0) / s.height) }; })() }; });
+    const lg = document.getElementById('gn-legend').getBoundingClientRect(); const items = [...document.querySelectorAll('#gn-legend > .gn-legend-item')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height);
+    const cc = document.querySelector('.gn-controls-col').getBoundingClientRect(); const dr = (() => { let x0 = 1e9; document.querySelectorAll('#gn-line-svg path, #gn-line-svg polyline, #gn-line-svg line').forEach(e => { const r = e.getBoundingClientRect(); if (r.width || r.height) x0 = Math.min(x0, r.x); }); return x0; })();
+    return { mb: m.bottom, cb: cc.bottom, lgIn: lg.left >= m.left && lg.right < m.right && lg.top >= m.top && lg.bottom <= m.bottom, lgRight: lg.right, drawLeft: dr, mw: m.width, mh: m.height, sw: s.width, sh: s.height, my: m.y, boxes, legendH: lg.height, maxItemH: Math.max(...items), draw: (() => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; document.querySelectorAll('#gn-line-svg path, #gn-line-svg polyline, #gn-line-svg line').forEach(e => { const r = e.getBoundingClientRect(); if (!r.width && !r.height) return; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }); return { inside: x0 >= s.x - 1 && y0 >= s.y - 1 && x1 <= s.right + 1 && y1 <= s.bottom + 1, fill: Math.max((x1 - x0) / s.width, (y1 - y0) / s.height) }; })() }; });
   let E = await ex();
   check('portrait Explorer: map spans the width', E.mw > 940, E.mw);
   check('portrait Explorer: three control boxes in one row below the map', E.boxes.length === 3 && E.boxes.every(x => x[1] === E.boxes[0][1]) && E.boxes[0][1] > E.my + E.mh && E.boxes[0][0] < E.boxes[1][0] && E.boxes[1][0] < E.boxes[2][0], E.boxes);
@@ -108,6 +109,10 @@ let fails = 0; const check = (n, ok, d) => { console.log((ok ? 'PASS ' : 'FAIL '
   check('portrait Explorer: controls fit without scrolling', shown, null);
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(500);
   let E2 = await ex();
+  check('Explorer legend floats over the map (portrait)', E.lgIn, E);
+  check('portrait Explorer: Fit keeps the drawing clear of the legend', E.drawLeft >= E.lgRight - 1, [E.drawLeft, E.lgRight]);
+  check('landscape Explorer: map and controls end at the same height', Math.abs(E2.mb - E2.cb) < 2, [E2.mb, E2.cb]);
+  check('landscape Explorer: legend floats over the map', E2.lgIn, E2);
   check('landscape Explorer: controls back in a column at the right', E2.boxes.every(x => x[0] === E2.boxes[0][0]) && E2.boxes[0][0] > E2.mw, E2.boxes);
   check('portrait Explorer: drawing fits the map', E.draw.inside && E.draw.fill > 0.7, E.draw);
   check('landscape Explorer: map follows the resize', Math.abs(E2.sw - E2.mw) < 4 && E2.draw.inside && E2.draw.fill > 0.7, [E2.sw, E2.mw, E2.draw]);

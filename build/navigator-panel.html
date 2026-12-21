@@ -29,20 +29,6 @@
     /* hosted as a tab: fill the host pane; the map flexes to the space */
     width: 100%; max-width: none; flex: 1 1 auto; min-height: 0;
     display: flex; flex-direction: column; padding: 0 12px 10px; }
-  /* ncSender's keyboard jogging works on this tab only: say so (filled in by dialog-core) */
-  .gn-keys-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 0 0 auto;
-    margin: 0 0 5px; padding: 4px 10px; font-size: 12.5px; line-height: 1.35;
-    border-radius: 6px; border: 1px solid rgba(233, 196, 106, 0.55);
-    background: rgba(233, 196, 106, 0.12); color: var(--color-text-primary, #e8eaed); }
-  .gn-keys-note:empty { display: none; }
-  .gn-keys-note b { color: #e9c46a; }
-  body.theme-light .gn-keys-note b { color: #8a5a00; }
-  body.theme-light .gn-keys-note { border-color: rgba(176, 120, 0, 0.5); background: rgba(233, 196, 106, 0.18); }
-  .gn-keys-note.gn-keys-off { border-color: var(--gn-border); background: transparent; opacity: 0.85; }
-  .gn-keys-note > span { flex: 1 1 auto; min-width: 0; }
-  .gn-keys-note .gn-keys-link { flex: 0 0 auto; background: transparent !important; border: 1px solid var(--gn-border) !important;
-    color: var(--color-accent, #10b981) !important; padding: 2px 8px !important; border-radius: 5px !important;
-    font-size: 12px !important; cursor: pointer; text-decoration: underline; min-height: 0 !important; }
   #gn-header-strip { display: flex; align-items: center; gap: 10px; min-height: 22px; margin: 2px 0 5px; flex: 0 0 auto; }
   #gn-root * { box-sizing: border-box; }
   /* High-contrast selection color used for the selected vertex + list row */
@@ -129,8 +115,20 @@
   .gn-warn { color: #dcbf3c; font-size: 11px; margin-top: 4px; }
   .gn-error { color: var(--gn-danger); font-size: 12px; margin-top: 6px; }
   /* wraps onto a second row when narrow instead of breaking each label */
-  .gn-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; margin-top: 6px; opacity: 0.85; flex: 0 0 auto; }
-  .gn-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  /* the layer list floats over the map's left side as one column, like
+     ncSender's own Laser / Machine / Zones toggles, so the map gets the
+     tab's full height; Fit keeps the drawing clear of it (legendInset) */
+  .gn-legend { position: absolute; top: 8px; left: 8px; z-index: 2;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    font-size: 11.5px; padding: 6px 6px; border-radius: 6px;
+    background: rgba(20, 23, 28, 0.78); border: 1px solid var(--gn-border);
+    max-height: calc(100% - 40px); overflow-y: auto; scrollbar-width: thin; }
+  body.theme-light .gn-legend { background: rgba(255, 255, 255, 0.85); }
+  .gn-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .gn-legend #gn-zfilter-wrap { flex-direction: column; align-items: flex-start !important; gap: 2px !important;
+    margin-top: 4px; padding: 4px 4px 0; border-top: 1px solid var(--gn-border); }
+  .gn-legend #gn-zfilter { width: 120px !important; }
+  .gn-legend #gn-power-note, .gn-legend #gn-depth-note { margin-left: 0 !important; padding: 0 4px; }
   /* Portrait screens (ncSender's 1080x1920 kiosk): the map on top at full
      width, the three control boxes side by side beneath it - like
      ncSender's own portrait layout - instead of a tall, narrow map. */
@@ -254,28 +252,26 @@
     </span>
   </div>
 
-  <div class="gn-keys-note" id="gn-keys-note"></div>
-
   <div class="gn-layout">
     <div class="gn-map-col">
       <div class="gn-map-wrap">
         <button class="gn-fit-btn" id="gn-line-fit">&#8689; Fit</button>
         <div class="gn-zoom-hint">scroll / pinch = zoom &middot; drag = pan &middot; drag marker = creep &middot; click = select &middot; hold-click / right-click = set point &middot; touch long-press = menu</div>
         <svg id="gn-line-svg"></svg>
-      </div>
-      <div class="gn-legend" id="gn-legend">
-        <span class="gn-legend-item" data-layer="rapid" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-rapid)"></i>Rapid (G0)</span>
-        <span class="gn-legend-item" data-layer="feed" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-feed)"></i>Feed (G1/2/3)</span>
-        <span class="gn-legend-item" data-layer="selline" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-accent)"></i>Selected line</span>
-        <span class="gn-legend-item" data-layer="contour" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-hull)"></i>Outer contour</span>
-        <span class="gn-legend-item" data-layer="jobstart" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-jobstart)"></i>Job start</span>
-        <span class="gn-legend-item" data-layer="jobend" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-danger)"></i>Job end</span>
-        <span class="gn-legend-item" data-layer="selpoint" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-select)"></i>Selected point</span>
-        <span class="gn-legend-item" data-layer="spindle" title="Click to hide/show this layer"><i class="gn-swatch" style="background:rgba(255,255,255,0.75)"></i>Spindle</span>
-        <span style="flex:1"></span><span id="gn-zfilter-wrap" style="display:none; align-items:center; gap:6px;" title="Hide moves that stay above this Z. Filters the display only (some CAM never emits rapids but still lifts Z between cuts) - the traced contour is unaffected."><span style="white-space:nowrap;">Z &#8804; <b id="gn-zfilter-val">off</b></span><input type="range" id="gn-zfilter" style="width:130px;" /></span>
-        <span class="gn-legend-item" data-layer="moves" id="gn-moves-item" style="display:none;" title="Hairline overlay of every move on top of the power shading, so lines stay visible and clickable"><i class="gn-swatch" style="background:#c8d2dc"></i>Moves</span>
-        <span id="gn-power-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are shaded by commanded S: faint/invisible = laser off or low power, solid = full power">&#9673;&nbsp;shaded by power (S)</span>
-        <span id="gn-depth-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are tinted by Z depth: lighter = shallower pass, darker = deeper pass">&#9673;&nbsp;tinted by depth (Z)</span>
+        <div class="gn-legend" id="gn-legend">
+          <span class="gn-legend-item" data-layer="rapid" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-rapid)"></i>Rapid (G0)</span>
+          <span class="gn-legend-item" data-layer="feed" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-feed)"></i>Feed (G1/2/3)</span>
+          <span class="gn-legend-item" data-layer="selline" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-accent)"></i>Selected line</span>
+          <span class="gn-legend-item" data-layer="contour" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-hull)"></i>Outer contour</span>
+          <span class="gn-legend-item" data-layer="jobstart" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-jobstart)"></i>Job start</span>
+          <span class="gn-legend-item" data-layer="jobend" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-danger)"></i>Job end</span>
+          <span class="gn-legend-item" data-layer="selpoint" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-select)"></i>Selected point</span>
+          <span class="gn-legend-item" data-layer="spindle" title="Click to hide/show this layer"><i class="gn-swatch" style="background:rgba(255,255,255,0.75)"></i>Spindle</span>
+          <span id="gn-zfilter-wrap" style="display:none; align-items:center; gap:6px;" title="Hide moves that stay above this Z. Filters the display only (some CAM never emits rapids but still lifts Z between cuts) - the traced contour is unaffected."><span style="white-space:nowrap;">Z &#8804; <b id="gn-zfilter-val">off</b></span><input type="range" id="gn-zfilter" style="width:130px;" /></span>
+          <span class="gn-legend-item" data-layer="moves" id="gn-moves-item" style="display:none;" title="Hairline overlay of every move on top of the power shading, so lines stay visible and clickable"><i class="gn-swatch" style="background:#c8d2dc"></i>Moves</span>
+          <span id="gn-power-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are shaded by commanded S: faint/invisible = laser off or low power, solid = full power">&#9673;&nbsp;shaded by power (S)</span>
+          <span id="gn-depth-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are tinted by Z depth: lighter = shallower pass, darker = deeper pass">&#9673;&nbsp;tinted by depth (Z)</span>
+        </div>
       </div>
     </div>
     <div class="gn-controls-col">
@@ -1883,6 +1879,14 @@
     return px / this.scale;
   };
 
+  // how much of the map's left side the floating layer list covers
+  function legendInset(rect, w) {
+    var lg = document.getElementById('gn-legend');
+    if (!lg || !lg.offsetParent || !lg.getBoundingClientRect) return 0;
+    var r = lg.getBoundingClientRect();
+    var inset = r.right - rect.left - 4;
+    return inset > 0 && inset < w * 0.4 ? inset : 0;
+  }
   Viewer.prototype.fit = function () {
     if (!this.parsed) return;
     var rect = this.svg.getBoundingClientRect();
@@ -1890,10 +1894,11 @@
     var b = this.parsed.bounds;
     var bw = Math.max(b.maxX - b.minX, 0.001);
     var bh = Math.max(b.maxY - b.minY, 0.001);
-    var s = Math.min((w - 2 * FIT_PAD) / bw, (h - 2 * FIT_PAD) / bh);
+    var inset = legendInset(rect, w);
+    var s = Math.min((w - inset - 2 * FIT_PAD) / bw, (h - 2 * FIT_PAD) / bh);
     this.minScale = s;
     this.scale = s;
-    this.tx = (w - s * bw) / 2 - s * b.minX;
+    this.tx = inset + (w - inset - s * bw) / 2 - s * b.minX;
     this.ty = (h - s * bh) / 2 + s * b.maxY;
     this.userTransformed = false;
     this._fitted = true;
