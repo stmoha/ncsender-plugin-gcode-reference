@@ -22,6 +22,7 @@
 //                         1080x1920 page); with --at, the line under the map's middle is
 //                         then selected by a click, like a user would
 //   --out dir             output folder (default: test/out)
+//   --scale 1             pixels per CSS pixel (default 1.5; 1 gives exactly 1920x1080 / 1080x1920)
 // Afterwards the PNGs are shrunk with pngquant when it's installed (pip install pngquant-cli);
 // copy the ones you use into .github/release-images/.
 const { chromium } = require('playwright');
@@ -110,7 +111,7 @@ const server = http.createServer((req, res) => {
   await new Promise(r => server.listen(0, r));
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: process.argv.includes('--landscape') ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 }, deviceScaleFactor: 1.5, colorScheme: 'dark' });
+  const p = await b.newPage({ viewport: process.argv.includes('--landscape') ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 }, deviceScaleFactor: +arg('scale', 1.5), colorScheme: 'dark' });
   const errors = []; p.on('pageerror', e => errors.push(String(e)));
   await p.goto(base);
   // what PluginDialog.vue does: v-html the dialog, then re-run its scripts

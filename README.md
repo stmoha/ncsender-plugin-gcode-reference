@@ -30,12 +30,11 @@ A bare `?` (grblHAL's real-time status query) is never intercepted, and job/macr
 
 **G-code Editor tab** — the loaded file, or a scratch pad, explained line by line and editable. **View** works like a reader: tap a line and every word gets a breakdown (`$J=` jog bodies, `$110=5000` setting writes, FluidNC `$Long/Names`, `G10 L2`/`L20`, parameter assignments, `(MSG, …)` / `NCSENDER_PAUSE` comments), with the modes it runs under and what it inherits from earlier lines. **Edit** opens the file as stored on ncSender (not the copy other plugins changed on load) in a code editor: definitions follow the cursor, problems are checked as you type (G4 seconds, rapids into uncut material, no feed, arcs without a centre, codes your controller can't run), find and replace, code suggestions, touch keys, Tools that change many lines at once (feeds, spindle speed, cut depths, rounding, inches to mm, tidying), Insert with your own snippets, an Outline of operations and tool changes with folding, a preview map with a travel check against `$130`–`$132`, Run from line, and History of earlier saves. **Save**, **Save as** and **Commit to job** (run it without changing the file); editing locks while a job runs. The editor is [CodeMirror 5](https://codemirror.net/5/) (MIT), shipped unchanged in `vendor/codemirror/`.
 
-<p>
-<img src=".github/readme-images/editor.png" width="420" alt="The G-code Editor on a portrait screen: the file, the preview map and the line's definitions">
-<img src=".github/readme-images/editor-tools.png" width="420" alt="Scale feed rates, listing every line it will change">
-</p>
+<img src=".github/readme-images/editor-landscape.png" width="860" alt="The G-code Editor: three lines selected and explained, with the preview map">
 
-<img src=".github/readme-images/editor-landscape.png" width="860" alt="The G-code Editor in landscape, with the Outline of operations and tool changes">
+<img src=".github/readme-images/editor-tools.png" width="860" alt="Scale feed rates, listing every line it will change">
+
+<img src=".github/readme-images/editor-portrait.png" width="380" alt="The G-code Editor on a portrait screen: the file, the preview map and the line's definitions">
 
 **Manual tab** — the [official ncSender manual](https://siganberg.github.io/ncSender.manual/) embedded right in the dialog, with Back, Forward and Home buttons.
 
@@ -84,7 +83,7 @@ node test/run-all.mjs            # every test (the e2e-* suites need Playwright 
 node test/shots.cjs              # screenshots (portrait 1080x1920, or --landscape) into test/out/
 ```
 
-`index.js` adapts the same `commands.js` logic to the Node-based ncSender platforms (v1/pro-v1). The browser tests run the plugin in a stand-in ncSender (ncSender's dialog CSS and a mock API); the options for `test/shots.cjs` are listed at the top of that file, and the README's screenshots live in `.github/readme-images/`. Working on this repo with Claude Code: [CLAUDE.md](CLAUDE.md).
+`index.js` adapts the same `commands.js` logic to the Node-based ncSender platforms (v1/pro-v1). The browser tests run the plugin in a stand-in ncSender (ncSender's dialog CSS and a mock API); the options for `test/shots.cjs` are listed at the top of that file. `node test/readme-shots.cjs` redraws the README's screenshots in `.github/readme-images/` at 1920×1080 and 1080×1920. Working on this repo with Claude Code: [CLAUDE.md](CLAUDE.md).
 
 ### Releasing
 

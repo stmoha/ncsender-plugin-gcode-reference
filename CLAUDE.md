@@ -27,8 +27,10 @@ commands: README › Development.
   want anything that needs his laptop running.
 - **Release notes tally.** Most people skip versions, so notes roll up recent
   releases (format below).
-- **Screenshots for anything visible**, taken on a portrait 1080×1920 screen
-  (ncSender's kiosk). Check layout changes in landscape and portrait.
+- **Screenshots for anything visible**, at exactly 1920×1080 or 1080×1920
+  (one pixel per CSS pixel; 1.5× looked too sparse to him). Favour landscape,
+  since it means less scrolling, with a portrait one now and then to show both
+  work. Check layout changes in landscape and portrait.
 - **Plain words** in the UI and notes: say what to do and why, with no jargon a
   hobbyist wouldn't use.
 - His machine runs grblHAL with ncSender set to Imperial. His jobs are often
@@ -42,7 +44,9 @@ commands: README › Development.
      `(X.Y.Z)` suffix, and earlier releases' notes are kept in full.
 - Screenshots live in `.github/release-images/` (left out of the ZIP).
   The README's own screenshots are `.github/readme-images/` (fixed names,
-  relative links); refresh them when a tab's look changes.
+  relative links), drawn by `node test/readme-shots.cjs` (one portrait,
+  the rest landscape); redo them when a tab's look changes. For release
+  notes, `test/shots.cjs --scale 1` (add `--landscape`).
   - Make them with `node test/shots.cjs --version vX.Y.Z` (options at the top of
     the file).
   - In the notes, use `<img src="…" width="420">` pointing at raw.githubusercontent
