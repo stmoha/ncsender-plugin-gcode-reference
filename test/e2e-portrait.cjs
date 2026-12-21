@@ -60,8 +60,9 @@ let fails = 0; const check = (n, ok, d) => { console.log((ok ? 'PASS ' : 'FAIL '
     c.querySelectorAll('script').forEach(o => { const n = document.createElement('script'); n.textContent = o.textContent; o.parentNode.replaceChild(n, o); }); }, cfg);
   await p.waitForTimeout(800);
   const fits = () => p.evaluate(() => { const c = document.querySelector('.plugin-dialog-container'), k = document.getElementById('content');
-    return { h: Math.round(c.getBoundingClientRect().height), vh85: Math.round(innerHeight * 0.85), scroll: k.scrollHeight > k.clientHeight + 1 }; });
-  let f = await fits(); check('portrait: dialog fits 85vh, no host scrollbar', f.h <= f.vh85 && !f.scroll, f);
+    const r = c.getBoundingClientRect();
+    return { h: Math.round(r.height), w: Math.round(r.width), vh: innerHeight, vw: innerWidth, scroll: k.scrollHeight > k.clientHeight + 1 }; });
+  let f = await fits(); check('portrait: plugin fills the screen, no host scrollbar', f.h === f.vh && f.w === f.vw && !f.scroll, f);
   await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(300);
   await p.evaluate(() => grefSetSrc('file')); await p.waitForTimeout(600);
   const panes = () => p.evaluate(() => { const l = document.getElementById('gref-leftpane').getBoundingClientRect(), r = document.getElementById('gref-exout').getBoundingClientRect(), d = document.querySelector('.gref-divider').getBoundingClientRect();
@@ -89,7 +90,16 @@ let fails = 0; const check = (n, ok, d) => { console.log((ok ? 'PASS ' : 'FAIL '
   check('landscape G-code: file pane keeps its 42% share', Math.abs(L.lw / wrapW - 0.42) < 0.02, L.lw / wrapW);
   await p.mouse.move(L.dx, L.dy); await p.mouse.down(); await p.mouse.move(L.dx + 200, L.dy, { steps: 5 }); await p.mouse.up();
   let L2 = await panes(); check('landscape G-code: mouse drag still works', L2.lw > L.lw + 150, [L.lw, L2.lw]);
-  f = await fits(); check('landscape: dialog height unchanged (75vh)', Math.abs(f.h - (1080 * 0.75 + 86)) < 4 && !f.scroll, f);
+  f = await fits(); check('landscape: plugin fills the screen', f.h === f.vh && f.w === f.vw && !f.scroll, f);
+  // every tab is the same size, so switching never resizes the window
+  const sizes = [];
+  for (const t of ['reference', 'explain', 'navigator', 'manual']) {
+    await p.evaluate(t => grefSwitchTab(t), t); await p.waitForTimeout(150);
+    const g = await p.evaluate(() => { const r = document.getElementById('gref-root').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); });
+    sizes.push(g);
+  }
+  check('every tab the same size', sizes.every(x => x === sizes[0]), sizes);
+  await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(150);
   // back to portrait: the vertical share is remembered
   await p.setViewportSize({ width: 1080, height: 1920 }); await p.waitForTimeout(300);
   let P = await panes(); check('portrait again: file pane height remembered', Math.abs(P.lh - a3.lh) < 4, [a3.lh, P.lh]);

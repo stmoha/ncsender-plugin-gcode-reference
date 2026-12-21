@@ -60,6 +60,14 @@ let dialogCore = readFileSync(join(root, 'build/dialog-core.html'), 'utf8');
     .replace("'__NAV_MARKUP__'", markupJson)
     .replace("'__NAV_SCRIPT__'", scriptJson);
 }
+// ---- the G-code Editor (build/editor.js) goes into the dialog's own script,
+// so it shares the dialog's state and helpers ----
+{
+  const editor = readFileSync(join(root, 'build/editor.js'), 'utf8');
+  if (/<\/script/i.test(editor)) throw new Error('editor.js must not contain a closing script tag');
+  if (!dialogCore.includes('/*__EDITOR_JS__*/')) throw new Error('dialog-core.html: EDITOR_JS token missing');
+  dialogCore = dialogCore.replace('/*__EDITOR_JS__*/', () => editor);
+}
 // Build id: a dialog only adopts the live instance left by an earlier
 // open (see "one live instance" in dialog-core) when it is the same build.
 {

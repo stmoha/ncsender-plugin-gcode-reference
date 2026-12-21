@@ -62,7 +62,8 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await p.goto(base);
   const topUrl = p.url();
   const open = async (html) => { await p.evaluate(h => openDlg(h), html); await p.waitForTimeout(400); };
-  const closeX = async () => { await p.click('#xbtn'); await p.waitForTimeout(150); };
+  // ncSender's own title bar (and its X) is hidden: the plugin's Close presses it
+  const closeX = async () => { await p.click('.gref-close'); await p.waitForTimeout(150); };
 
   // ---- first open (Tools menu) ----
   await open(cfg);
@@ -194,6 +195,9 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await p.screenshot({ path: require('path').join(OUT, 'catnav-host.png'), clip: { x: 0, y: 60, width: 1500, height: 560 } });
   await p.evaluate(() => grefSetCategory('all'));
   // ---- dismiss only on press AND release outside ----
+  // the plugin fills the screen, so there is no backdrop to press; shrink it to test the rule
+  await p.evaluate(() => { const c = document.querySelector('.plugin-dialog-container'); c.classList.remove('gex-full'); c.style.width = '85vw'; c.style.height = '90vh'; });
+  await p.waitForTimeout(100);
   const isOpen = () => p.evaluate(() => !!document.querySelector('.plugin-dialog-backdrop'));
   const sb = await p.locator('#gref-search').boundingBox();
   await p.mouse.move(sb.x + 20, sb.y + 10); await p.mouse.down(); await p.mouse.move(8, 8, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(200);
