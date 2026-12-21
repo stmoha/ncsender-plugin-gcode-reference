@@ -11,8 +11,9 @@ ncSender's keyboard jogging (arrow keys for X and Y, Page Up / Page Down for Z, 
 - **The layer list (Rapid, Feed, Job start …) floats over the left side of the map** in one column, like ncSender's own Laser / Machine / Zones switches, instead of taking a row under it. Tap a layer to hide or show it, as before.
 - **The map now runs the full height of the tab**, so it ends level with the controls beside it.
 - **Fit** keeps the drawing clear of the layer list.
+- **Shorter buttons beside the map:** Start from, Safe Z, Rapid to Point and Trace Outline now take one line each, so more of the controls fit without scrolling. Hover over or touch a button to see what it does.
 
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/f7f9395f548b890b85cde5f42bab146822625fb8/.github/release-images/v2.2.2-explorer-landscape.png" width="420" alt="Explorer tab: the keyboard jogging note at the right of the tab row, and the layer list floating over the map">
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/07ef55982c916dcbb517062af1d0bb1f80e295f1/.github/release-images/v2.2.2-explorer-landscape.png" width="420" alt="Explorer tab: the keyboard jogging note at the right of the tab row, and the layer list floating over the map">
 
 ---
 
