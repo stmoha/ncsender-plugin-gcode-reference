@@ -123,6 +123,10 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   const note = () => p.evaluate(() => { const n = document.getElementById('gn-keys-note'); return n && n.offsetParent ? n.textContent : ''; });
   let t = await note();
   check('Explorer: note says keyboard jogging is on, with the keys', /Keyboard jogging on/.test(t) && /X \u2190 \u2192/.test(t) && /Y \u2193 \u2191/.test(t) && /Z PgDn PgUp/.test(t) && /Settings \u203a Controls/.test(t), t);
+  const btns = await p.evaluate(() => ['gn-sfl-btn', 'gn-retract-btn', 'gn-rapid-point-btn', 'gn-trace-contour-btn'].map(id => {
+    const e = document.getElementById(id); return [e.textContent.trim(), Math.round(e.getBoundingClientRect().height), e.scrollWidth <= e.clientWidth]; }));
+  check('Explorer: the four action buttons are one short line each', btns.map(b => b[0]).join('|') === 'Start from|Safe Z|Rapid to Point|Trace Outline' &&
+        btns.every(b => b[1] < 36 && b[2]), btns);
   await p.screenshot({ path: path.join(OUT, 'keys-note.png'), clip: { x: 100, y: 40, width: 1300, height: 200 } });
 
   // a key changed in Settings > Controls shows up
