@@ -1970,7 +1970,7 @@ export const GCODE_DB = [
   "name": "Tool Length Set (ATC/MTC plugins)",
   "category": "plugin",
   "modal": null,
-  "desc": "Runs the tool length setter probe cycle for the currently loaded tool: raises to safe Z, rapids to the configured TLS position, probes down (G38.2), applies the measured tool length offset, and retracts. Provided by the Rapid Change ATC, Manual Tool Changer, and Pneumatic ATC plugins - the exact motions come from that plugin's settings, including any Pre/Post TLS g-code hooks.",
+  "desc": "Runs the tool length setter probe cycle for the currently loaded tool: raises to safe Z, rapids to the configured TLS position, probes down (G38.2), applies the measured tool length offset, and retracts. Provided by the Rapid Change ATC, RapidChangeATC Air, Manual Tool Changer, and Pneumatic ATC plugins - the exact motions come from that plugin's settings, including any Pre/Post TLS g-code hooks.",
   "syntax": "$TLS",
   "params": {},
   "example": "$TLS",
@@ -1983,7 +1983,8 @@ export const GCODE_DB = [
    "rapidchange",
    "atc",
    "tool changer",
-   "offset"
+   "offset",
+   "rapidchange air"
   ]
  },
  {
@@ -1995,11 +1996,11 @@ export const GCODE_DB = [
   "name": "Go To Tool Slot n (ATC plugins)",
   "category": "plugin",
   "modal": null,
-  "desc": "Raises to safe Z, then rapids (G53 machine coordinates) to the XY position of magazine slot n as configured in the Rapid Change ATC or Pneumatic ATC plugin. Nothing is picked up or dropped - it only positions the spindle. $SLOT1, $slot2, $SLOT03 all work - leading zeros are tolerated. Slot numbers outside the configured slot count are deliberately left alone (they fall through to the controller as unknown commands) so a typo cannot send the spindle to a nonexistent slot.",
+  "desc": "Raises to safe Z, then rapids (G53 machine coordinates) to the XY position of magazine slot n as configured in the Rapid Change ATC, RapidChangeATC Air or Pneumatic ATC plugin. Nothing is picked up or dropped - it only positions the spindle. $SLOT1, $slot2, $SLOT03 all work - leading zeros are tolerated. Slot numbers outside the configured slot count are deliberately left alone (they fall through to the controller as unknown commands) so a typo cannot send the spindle to a nonexistent slot.",
   "syntax": "$SLOT<n>",
   "params": {},
   "example": "$SLOT3",
-  "tips": "Provided by the Rapid Change ATC and Pneumatic ATC plugins ($SLOT1-$SLOT8 on Pneumatic ATC) - only works when one is installed and enabled. Useful for aligning the magazine or verifying slot positions without a tool change. Pneumatic ATC's $PROBE does the same for its probe holder.",
+  "tips": "Provided by the Rapid Change ATC, RapidChangeATC Air and Pneumatic ATC plugins ($SLOT1-$SLOT8 on Pneumatic ATC; on RapidChangeATC Air the slots count on through every magazine) - only works when one is installed and enabled. Useful for aligning the magazine or verifying slot positions without a tool change. Pneumatic ATC's $PROBE does the same for its probe holder.",
   "keywords": [
    "slot",
    "pocket",
@@ -2007,7 +2008,8 @@ export const GCODE_DB = [
    "rapidchange",
    "atc",
    "tool changer",
-   "position"
+   "position",
+   "rapidchange air"
   ]
  },
  {
@@ -3171,6 +3173,28 @@ export const GCODE_DB = [
    "rapidchange",
    "atc",
    "m66",
+   "parameter",
+   "variable"
+  ]
+ },
+ {
+  "code": "#<_rca_ok>",
+  "aliases": [],
+  "name": "Tool Sensor Check Passed (RapidChangeATC Air)",
+  "category": "params",
+  "modal": null,
+  "desc": "A flag RapidChangeATC Air sets while it loads a tool. Its tool sensor is on the wireless board, so ncSender reads it with (DONGLE_WAIT:...) instead of the controller. The plugin sets #<_rca_ok> to 1, checks that the nut blocks the sensor at the first height, and sets it to 0 if that check fails and the spindle is sent to the Manual Loading Area. The move down to the second height only happens while it is still 1.",
+  "syntax": "#<_rca_ok> = 1 ... o300 IF [#<_rca_ok> EQ 1]",
+  "params": {},
+  "example": "#<_rca_ok> = 1\n(DONGLE_WAIT:ncrapidchange:ir=1:0:2:else)\n(DONGLE_ELSE)\n#<_rca_ok> = 0\n(DONGLE_END)\no300 IF [#<_rca_ok> EQ 1]\nG53 G0 Z-52\no300 ENDIF",
+  "tips": "Part of the plugin's tool-change sequence (turn on \"show macro commands\" in the plugin to see it); nothing you set yourself.",
+  "keywords": [
+   "tool sensor",
+   "ir sensor",
+   "rapidchange air",
+   "wireless",
+   "atc",
+   "tool change",
    "parameter",
    "variable"
   ]
@@ -6528,6 +6552,7 @@ export const CONTROLLER_SUPPORT = {
   '#5400': { grbl: part('ncSender works out #5400 (the tool number); the offsets #5401-#5403 are not available.'), fluidnc: Y },
   '#<_nc_last_tlo>': PLUGIN_PARAM, '#<_nc_ref_tlo>': PLUGIN_PARAM, '#<_cur_wcs_z_ofs>': PLUGIN_PARAM,
   '#<return_units>': { grbl: part('#<return_units> works (ncSender keeps it). #<return_spov> is not used - plugins leave the override lines out on Grbl.'), fluidnc: part('#<return_units> works. #<return_spov> is not used - plugins leave the override lines out, as FluidNC has no M51.') },
+  '#<_rca_ok>': PLUGIN_PARAM,
   '#<_rcatc_ir>': { grbl: no('Needs M66 - Grbl has no controller inputs.'), fluidnc: part('Only with digital inputs set up in config.yaml.') }
 };
 

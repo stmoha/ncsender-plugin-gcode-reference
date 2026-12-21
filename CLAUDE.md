@@ -154,6 +154,15 @@ committed. Never edit them; rebuild after every source change.
 - `build/build.mjs` merges those tables and injects the Explorer panel into the
   dialog. It also stamps `__BUILD_ID__` (version + hash of the dialog and
   database).
+  - **The generated files must read as ordinary code.** The registry's bot holds
+    a release for a person when a script is over 20,000 characters and averages
+    more than 500 characters a line (`is_minified` in its `bot/plugin_files.py`);
+    2.2.0 to 2.3.0 were all held for `commands.js` alone. Since 2.3.1 the build
+    writes the database indented and the dialog template and the two Explorer
+    strings as short pieces (`pieces` / `asPieces`, "readable output" in
+    `build.mjs`); joined, they are the same text. `test/commands.mjs` fails if a
+    generated file goes over half the bot's limit. Anything new that the build
+    embeds has to be written the same way.
 - `build/dialog-core.html` is the whole dialog. Key functions:
   - Reference: `renderChips` (category column), `supportFor`/`renderSupport`.
   - G-code tab: `renderExplain`, `renderExplainOutput`, `loadGcodeFile`.
@@ -258,12 +267,12 @@ committed. Never edit them; rebuild after every source change.
 
 ## Open items
 - **Database check, each update:** compare the database with ncSender's source,
-  every plugin repo in the registry and grblHAL core. Last done for 2.2.1
-  (17 Dec 2026, from the weekly run of 14 Dec, each finding checked again in
-  source) against ncSender v2.0.265 (`main` at 5279176), the 30 other registry
-  plugins as of that day, grblHAL build 20261215 (core bf39ad2, `Plugins_spindle`
-  0b6b8de), FluidNC `main` at b225708 (release still v4.1.1) and the Sienci ATCi
-  plugin at 2cc8fa7.
+  every plugin repo in the registry and grblHAL core. Last done for 2.3.1
+  (21 Dec 2026, the weekly run) against ncSender v2.0.268 (`main` at bbf5b3d),
+  the 31 other registry plugins as of that day (RapidChangeATC Air is the new
+  one), grblHAL build 20261215 (core bf39ad2, `Plugins_spindle` 0b6b8de, both
+  unchanged), FluidNC `main` at 5ab6bc5 (release still v4.1.1) and the Sienci
+  ATCi plugin at 2cc8fa7 (unchanged).
   - All of them are public, so `git clone --depth 1` works without attaching them.
   - ncSender: `src/NcSender.Server/CommandProcessor/` and
     `src/NcSender.Core/Utils/GcodePatterns.cs` (its own `$` commands),
@@ -311,18 +320,5 @@ committed. Never edit them; rebuild after every source change.
   - The two older tasks of the same name are switched off: fresh-session runs
     can't be given the repo from here, so they could check but not push.
   - Keep the "Last done" record above current; the next run starts from it.
-- **With the next content release: make `commands.js` readable for the
-  registry's bot.** Stefan asked for this on 19 Dec 2026 and does not want it
-  released on its own: it rides along the next time there is updated content,
-  and waits through weeks with nothing new.
-  The bot holds a release for a person when a script is over 20,000 characters
-  and averages more than 500 characters a line (`is_minified` in the registry's
-  `bot/plugin_files.py`); the generated `commands.js` averages about 3,400.
-  2.2.0 and 2.2.1 were both held for that alone (2.2.1: registry issue 41,
-  approved by siganberg about three hours later). Change `build/build.mjs` to
-  write normal-length lines (pretty-printed database, the dialog template and
-  the two embedded Explorer strings as short pieces), keep the dialog HTML
-  byte-for-byte the same, and add a test for the limit. The weekly task's
-  prompt carries the full steps; remove this item once it has shipped.
 - Asked of Francis (siganberg) for the plugin API: right-click actions on
   G-code lines (GitHub Discussion #73 on siganberg/ncSender).

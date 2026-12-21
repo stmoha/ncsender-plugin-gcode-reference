@@ -13,5 +13,17 @@ for (const q of ['?$CD', '?M960', '??(MSG, NCSENDER_PAUSE: a | b)', '?$MEASURE_T
   if (!ok) fails++;
   console.log((ok ? 'PASS ' : 'FAIL ') + q.padEnd(34) + ' -> ' + c[0].command + (ok ? '' : '  (dialog payload is missing support/ctrl data)'));
 }
+// The registry's bot holds a release for a person when a script looks compressed:
+// over 20,000 characters and more than 500 characters a line on average
+// (is_minified in bot/plugin_files.py of siganberg/ncSender.plugins-registry).
+// The generated files must stay well under that, at half the bot's limit.
+for (const f of ['commands.js', 'config.html', 'index.js']) {
+  const text = readFileSync(ROOT + '/' + f, 'utf8');
+  const avg = text.length / (text.split('\n').length);
+  const ok = text.length <= 20000 || avg <= 250;
+  if (!ok) fails++;
+  console.log((ok ? 'PASS ' : 'FAIL ') + (f + ' reads as ordinary code').padEnd(34) + ' -> ' + Math.round(avg) + ' characters a line on average' +
+    (ok ? '' : '  (the registry bot would call this compressed; see "readable output" in build/build.mjs)'));
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exitCode = fails ? 1 : 0;

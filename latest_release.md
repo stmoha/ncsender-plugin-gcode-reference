@@ -1,6 +1,20 @@
-## What's Changed in 2.3.0
+## What's Changed in 2.3.1
 
-### ✏️ The G-code tab is now the G-code Editor
+### 🔁 RapidChangeATC Air
+The new RapidChangeATC Air tool-changer plugin is now covered:
+- **`$TLS`** and **`$SLOT<n>`** say they come from RapidChangeATC Air as well; on that plugin the slot numbers count on through every magazine
+- **`#<_rca_ok>`**, the flag the plugin sets while it checks its wireless tool sensor, is in the Reference and explained in the G-code Editor wherever it appears
+
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/7c3be6b8d3d3a9fc0d4b6aafff0f909e4cde559b/.github/release-images/v2.3.1-reference.png" width="720" alt="Reference: the entries that mention RapidChangeATC Air, with $TLS open">
+
+### 🧾 Quicker updates through the plugin registry
+- The plugin's code is now laid out in ordinary lines, so ncSender's plugin registry can check each update by itself instead of waiting for a person. The plugin behaves the same.
+
+---
+
+## Also new since v2.2.0 (2.3.0, 2.2.2, 2.2.1)
+
+### ✏️ The G-code tab is now the G-code Editor (2.3.0)
 Open ncSender's loaded file and change it right here, then save it or send it straight to the job. It still explains every line as you go.
 
 <img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bc3a75eef69a1098d4ac24a82e8d3504e168e49f/.github/release-images/v2.3.0-editor.png" width="720" alt="The G-code Editor: three lines selected and explained, with the preview map">
@@ -26,7 +40,7 @@ Open ncSender's loaded file and change it right here, then save it or send it st
 - **Paste code is now the Scratch pad.** Type or paste any G-code to have it explained or edited, then keep it with Save as or run it with Commit to job.
 - Typing in the editor never moves the machine: ncSender's jog keys stay out of it.
 
-### 🧰 Tools for changing many lines at once
+### 🧰 Tools for changing many lines at once (2.3.0)
 On the selected lines, or the whole file. Each tool lists every line it will change, with the changed part marked, before you apply it. Tap one to see it in the file. One Undo takes it all back.
 
 <img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bc3a75eef69a1098d4ac24a82e8d3504e168e49f/.github/release-images/v2.3.0-tools.png" width="720" alt="Scale feed rates, listing every line it will change">
@@ -38,7 +52,7 @@ On the selected lines, or the whole file. Each tool lists every line it will cha
 - **Convert inches to mm**, only on the lines that are in inches
 - **Tidy up:** remove comments (the ones that do something, such as `(MSG, …)`, stay), line numbers or blank lines
 
-### ➕ Insert, Outline, Preview, Run from line, History
+### ➕ Insert, Outline, Preview, Run from line, History (2.3.0)
 <img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bc3a75eef69a1098d4ac24a82e8d3504e168e49f/.github/release-images/v2.3.0-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with the preview map and definitions">
 
 - **Insert** ready-made blocks below the cursor, in the file's units: a pause with a message, lift to ncSender's safe height, a wait for the spindle, a tool-change block, a touch-plate probe, a note for the operator. **Your own snippets** go at the bottom of the menu: select lines and add them. They're kept on ncSender, so every screen sees them.
@@ -48,14 +62,10 @@ On the selected lines, or the whole file. Each tool lists every line it will cha
 - **Run from line** starts the job at the cursor line. The Explorer shows how it will resume, and nothing moves until you confirm there. It's on only when the editor holds exactly what ncSender runs, so the line numbers match.
 - **History:** each Save keeps the version it replaces (the last 10), out of ncSender's file list. **Compare** shows what changed since; **Restore** puts it back in the editor for you to save.
 
-### 🖥️ Full screen, with its own title bar
+### 🖥️ Full screen, with its own title bar (2.3.0)
 - **The plugin fills the screen on every tab**, so switching tabs never resizes the window.
 - **A new title bar**, as in Rotary CAM: the plugin's icon, its version, a link to the manual, and **Close**. Close keeps your place on every tab, and any edits, for next time.
 - **A refreshed icon.**
-
----
-
-## Also new since v2.2.0 (2.2.2, 2.2.1)
 
 ### ⌨️ Arrow keys no longer move the machine by accident (2.2.2)
 ncSender's keyboard jogging (arrow keys for X and Y, Page Up / Page Down for Z, unless you changed them) used to work right through this window, so pressing an arrow key to look through the Reference or a G-code file could move the machine.

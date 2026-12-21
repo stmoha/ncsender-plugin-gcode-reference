@@ -36,11 +36,49 @@ const db = {
   if (missing.length) console.warn('note: no controller-support row for', missing.join(' '));
 }
 
+// ---- readable output ----
+// The registry's bot reads every release, and holds one for a person when a
+// script looks compressed: over 20,000 characters and more than 500
+// characters a line on average (is_minified in its bot/plugin_files.py).
+// So the generated files are written with ordinary lines: the database
+// indented, and the dialog template as a list of short pieces. The pieces
+// joined together are the template, character for character.
+const PIECE = 240; // longest piece of template text on one line
+
+/** Text cut into pieces of at most PIECE characters; pieces.join('') === text. */
+function pieces(text) {
+  const out = [];
+  // 1. the template's own lines, each keeping its line break
+  for (const line of text.match(/[^\n]*\n|[^\n]+$/g) || []) {
+    if (line.length <= PIECE) { out.push(line); continue; }
+    // 2. a long line (the Explorer panel is embedded as two JSON strings):
+    //    break after each "\n" escape, which is where its own lines end
+    for (const part of line.split(/(?<=\\n)/)) {
+      // 3. whatever is still too long is cut at PIECE, never inside a
+      //    surrogate pair or straight after a backslash
+      let rest = part;
+      while (rest.length > PIECE) {
+        let at = PIECE;
+        while (at > 1 && (rest[at - 1] === '\\' || (rest.charCodeAt(at - 1) >= 0xD800 && rest.charCodeAt(at - 1) <= 0xDBFF))) at--;
+        out.push(rest.slice(0, at));
+        rest = rest.slice(at);
+      }
+      if (rest) out.push(rest);
+    }
+  }
+  if (out.join('') !== text) throw new Error('build: the template pieces do not add up to the template');
+  return out;
+}
+/** A JS expression for `text`: [ "piece", "piece", ... ].join("") */
+const asPieces = (text) => '[\n' + pieces(text).map((p) => ' ' + JSON.stringify(p)).join(',\n') + '\n].join("")';
+const pretty = (v) => JSON.stringify(v, null, 1);
+
 let dialogCore = readFileSync(join(root, 'build/dialog-core.html'), 'utf8');
 
 // ---- merge the G-code Navigator panel (build/navigator-panel.html) ----
 // The panel is a self-contained fragment: <style> + markup + one <script>
-// IIFE. Markup (incl. styles) and script are embedded as JSON strings and
+// IIFE. Markup (incl. styles) and script are embedded as strings (written
+// as short pieces, one per line of the panel, see "readable output") and
 // injected lazily on first Navigator-tab activation (see gnActivate in
 // dialog-core). __SERVER_PORT__ is a last-resort fallback only (the host
 // bridge window.ncSender.getApiBaseUrl is preferred), so 8090 is safe.
@@ -52,13 +90,14 @@ let dialogCore = readFileSync(join(root, 'build/dialog-core.html'), 'utf8');
   const navMarkup = panel.slice(0, scriptOpen);
   const navScript = panel.slice(scriptOpen + '<script>'.length, scriptClose)
     .replace('__SERVER_PORT__', '8090');
-  const markupJson = JSON.stringify(navMarkup).split('</').join('<\\/');
-  const scriptJson = JSON.stringify(navScript).split('</').join('<\\/');
+  // '</' is escaped so the pieces can never end the dialog's <script> block
+  const markupJson = asPieces(navMarkup).split('</').join('<\\/');
+  const scriptJson = asPieces(navScript).split('</').join('<\\/');
   if (!dialogCore.includes("'__NAV_MARKUP__'") || !dialogCore.includes("'__NAV_SCRIPT__'"))
     throw new Error('dialog-core.html: NAV tokens missing');
   dialogCore = dialogCore
-    .replace("'__NAV_MARKUP__'", markupJson)
-    .replace("'__NAV_SCRIPT__'", scriptJson);
+    .replace("'__NAV_MARKUP__'", () => markupJson)
+    .replace("'__NAV_SCRIPT__'", () => scriptJson);
 }
 // ---- the G-code Editor (build/editor.js) goes into the dialog's own script,
 // so it shares the dialog's state and helpers ----
@@ -81,7 +120,9 @@ const logic = readFileSync(join(root, 'build/commands-logic.js'), 'utf8');
 const configTemplate = readFileSync(join(root, 'build/config-template.html'), 'utf8');
 
 // Escape '</' so embedded JSON can never terminate a <script> block.
-const safeJson = (v) => JSON.stringify(v).split('</').join('<\\/');
+// Indented, one value per line: see "readable output" below.
+const safeJson = (v) => JSON.stringify(v, null, 1).split('</').join('<\\/');
+
 
 // ---------- commands.js ----------
 const header = `/**
@@ -94,13 +135,14 @@ const header = `/**
  */
 
 /* ---------- documentation database (generated) ---------- */
-var GCODE_DB = ${JSON.stringify(db.GCODE_DB)};
-var SETTINGS_DB = ${JSON.stringify(db.SETTINGS_DB)};
-var SYSTEM_DB = ${JSON.stringify(db.SYSTEM_DB)};
-var LETTER_DB = ${JSON.stringify(db.LETTER_DB)};
+var GCODE_DB = ${pretty(db.GCODE_DB)};
+var SETTINGS_DB = ${pretty(db.SETTINGS_DB)};
+var SYSTEM_DB = ${pretty(db.SYSTEM_DB)};
+var LETTER_DB = ${pretty(db.LETTER_DB)};
 
-/* ---------- dialog UI template (generated) ---------- */
-var DIALOG_TEMPLATE = ${JSON.stringify(dialogCore)};
+/* ---------- dialog UI template (generated) ----------
+ * The dialog's HTML as short pieces, joined back into one string. */
+var DIALOG_TEMPLATE = ${asPieces(dialogCore)};
 
 `;
 writeFileSync(join(root, 'commands.js'), header + logic);

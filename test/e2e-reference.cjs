@@ -224,7 +224,8 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
                   '#<_nc_last_tlo> = [#5063 + #<_cur_wcs_z_ofs>]', '$keepout_off G53 G0 X-412.5 Y-38', '$PARK', '$#=_tool_offset',
                   'M66 P0 L3 Q2', 'o100 IF [#5399 EQ -1]', '(MSG, Roughing done)', '#1=[1 / #<_homed_state>] (SBT stop: home the machine first)', 'G42.1 D6.35',
                   '#<_cur_wcs_z_ofs> = #[#<_ofs_idx>]', 'G43.1 Z[#<_nc_last_tlo>]', 'G10 L2 P[#5220] Z[#<_cur_wcs_z_ofs> - #<_nc_ref_tlo>]', 'G[#<return_units>]', 'o7101 IF [#<_nc_lib_ok>]', 'o200 IF [#<_spindle_on> EQ 1 AND #<_coord_system> NE 540]',
-                  '(DONGLE:xio:out 2 1)', '(DONGLE_WAIT:autodustboot:pos=0:2:5)', '(DONGLE_ELSE)', '(PLUGIN:com.community.shellydustextractor:out dust 1)'];
+                  '(DONGLE:xio:out 2 1)', '(DONGLE_WAIT:autodustboot:pos=0:2:5)', '(DONGLE_ELSE)', '(PLUGIN:com.community.shellydustextractor:out dust 1)',
+                  'o300 IF [#<_rca_ok> EQ 1]', '(DONGLE_WAIT:ncrapidchange:ir=1:0:2:else)'];
   p = await open('grblhal_offline', wrap(buildDialogHTML({ initialTab: 'explain', initialExplain: lines2.join('\n') })));
   await p.waitForTimeout(300);
   const ex2 = await p.evaluate(() => Array.from(document.querySelectorAll('.gref-exline')).map(el => el.textContent));
@@ -252,6 +253,8 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
   check('explain2: accessory wait', /Wait for a Wireless Accessory/.test(M(20)) && /waits up to 5 s for autodustboot to report pos = 0 \(give or take 2\)/.test(M(20)), M(20).slice(0, 300));
   check('explain2: (DONGLE_ELSE) marker', /Wait for a Wireless Accessory/.test(M(21)), M(21).slice(0, 200));
   check('explain2: plugin output', /Switch a Plugin.s Output/.test(M(22)) && /output "dust" of com\.community\.shellydustextractor on/.test(M(22)), M(22).slice(0, 300));
+  check('explain2: RapidChangeATC Air sensor flag', /Tool Sensor Check Passed/.test(M(23)), M(23).slice(0, 300));
+  check('explain2: accessory wait with else', /waits up to 2 s for ncrapidchange to report ir = 1/.test(M(24)) && /lines up to \(DONGLE_END\) run if it does not/.test(M(24)), M(24).slice(0, 300));
   check('explain2: nothing flagged on grblHAL', !ex2.some(t => /can.t run|not valid G-code/.test(t)), ex2.filter(t => /can.t run|not valid/.test(t)).join(' || ').slice(0, 300));
   await p.screenshot({ path: require('path').join(OUT, 'hal-explain-markers.png'), fullPage: false });
   check('explain: no page errors', p._errors.length === 0, p._errors.join(' | '));
