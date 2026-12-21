@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-EXCLUDE=(.git .github .scripts dist tmp test mockups node_modules latest_release.md CLAUDE.md .DS_Store)
+EXCLUDE=(.git .github .scripts dist tmp test node_modules latest_release.md CLAUDE.md .DS_Store)
 
 ID=$(node -p "require('./manifest.json').id")
 LABEL="${1:-v$(node -p "require('./manifest.json').version")}"

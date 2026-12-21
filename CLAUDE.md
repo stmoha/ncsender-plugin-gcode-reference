@@ -41,6 +41,8 @@ commands: README › Development.
      release that has been out about a week. Rolled-up sections get a
      `(X.Y.Z)` suffix, and earlier releases' notes are kept in full.
 - Screenshots live in `.github/release-images/` (left out of the ZIP).
+  The README's own screenshots are `.github/readme-images/` (fixed names,
+  relative links); refresh them when a tab's look changes.
   - Make them with `node test/shots.cjs --version vX.Y.Z` (options at the top of
     the file).
   - In the notes, use `<img src="…" width="420">` pointing at raw.githubusercontent
@@ -248,8 +250,6 @@ committed. Never edit them; rebuild after every source change.
     appears more than once.
 
 ## Open items
-- The editor mockup and plan (`mockups/`, left out of the ZIP) can go once
-  Stefan is happy with 2.3.0.
 - **Database check, each update:** compare the database with ncSender's source,
   every plugin repo in the registry and grblHAL core. Last done for 2.2.1
   (17 Dec 2026, from the weekly run of 14 Dec, each finding checked again in

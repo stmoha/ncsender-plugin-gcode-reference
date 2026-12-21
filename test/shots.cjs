@@ -101,6 +101,7 @@ const server = http.createServer((req, res) => {
   if (req.url === '/api/gcode-job/status') return j({ currentFile: FILE_NAME });
   // machine position in mm (what grblHAL reports); the spindle marker sits here
   if (req.url === '/api/server-state') return j({ machineState: { WPos: FILE_ARG ? '0.000,0.000,15.240' : '58.000,66.000,1.000', status: 'Idle' } });
+  if (req.url.startsWith('/api/plugins/com.cncdocs.gcode-reference/icon')) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(fs.readFileSync(path.join(REPO, 'icon.png'))); }
   if (req.url.startsWith('/api/')) return j({}, 404);
   res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(HOST);
 });

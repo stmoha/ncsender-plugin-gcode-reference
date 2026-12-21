@@ -2,7 +2,7 @@
 
 *(formerly "G-code & grblHAL Reference" — same plugin id, updates continue seamlessly)* — ncSender Plugin
 
-Inline G-code, M-code and `$`-setting documentation for grblHAL, classic Grbl 1.1 and FluidNC inside [ncSender](https://github.com/siganberg/ncSender), inspired by OctoPrint's Marlin G-code Documentation plugin. Look commands up straight from the Console, get any line of G-code explained word by word (the **G-code** tab), cross-check every setting against your actual controller, and browse the official ncSender manual — all without leaving the sender.
+Inline G-code, M-code and `$`-setting documentation for grblHAL, classic Grbl 1.1 and FluidNC inside [ncSender](https://github.com/siganberg/ncSender), inspired by OctoPrint's Marlin G-code Documentation plugin. Look commands up straight from the Console, get any line of G-code explained word by word, edit the loaded file with checks as you type (the **G-code Editor** tab), see the toolpath on a map and jog to it (the **Explorer** tab), cross-check every setting against your actual controller, and browse the official ncSender manual — all without leaving the sender.
 
 > Written for the grblHAL dialect, with first-class coverage of the Sienci SLB / SLB-EXT (including Main_grblHAL firmware 20260525 numbering and legacy 5.0.x notes). Every entry also says how it fares on classic Grbl 1.1 and FluidNC — see *Controller applicability* below.
 
@@ -20,17 +20,26 @@ A bare `?` (grblHAL's real-time status query) is never intercepted, and job/macr
 
 **Reference browser** — 450+ entries with search, a category column (with match counts) like ncSender's Settings, syntax, parameter tables, examples and tips. Covers the grblHAL core dialect (motion, coordinate systems, probing, canned cycles, G65 built-in macros), common plugin M-codes, ncSender's own codes (macros, the `NCSENDER_PAUSE` dialog, `$PARK`, `$SAFEZ`, the tool-change and prompt markers), ncSender plugin commands (`$TLS`, `$SLOT<n>`, `$PROBE`, `$MEASURE_TLO`, `$ADB_…`, Dust Docker), `#` parameters (grblHAL's own, such as `#5063` and `#<_homed_state>`, and the ones tool-changer plugins set), grblHAL and FluidNC `$` system commands, and **259 numbered settings through $772** with SLB-EXT factory defaults.
 
-<img width="997" height="637" alt="2026-07-12_16h15_29" src="https://github.com/user-attachments/assets/b29999d9-fc66-482f-aa44-da62158bb5ad" />
+<img src=".github/readme-images/reference.png" width="860" alt="The Reference tab: a search for probe, with G38.2 open and the categories on the left">
 
 **Live controller cross-check** — the plugin reads `/api/firmware` to learn which controller is connected (grblHAL, Grbl 1.1 or FluidNC) and its settings list. It flags settings that don't exist on *your* firmware build, shows the live value of the ones that do, and marks G/M/`$` codes your controller can't run, with the reason. Each entry's **Controllers** row shows all three at a glance.
 
 **Explorer tab** — an interactive 2D map of the loaded toolpath. Snap to G-code lines graphically and jog the machine to them with safe-Z handling, trace a rubber-band outline of the cut area, and unwrap 4th-axis jobs to see rotary toolpaths flat. Everything it shows and sends follows ncSender's Metric/Imperial setting, whatever units the file uses. Open **Tools → G-code Explorer** and pick the Explorer tab.
 
+<img src=".github/readme-images/explorer.png" width="860" alt="The Explorer tab: the toolpath map, a selected line and the Jog &amp; Zero box">
+
 **G-code Editor tab** — the loaded file, or a scratch pad, explained line by line and editable. **View** works like a reader: tap a line and every word gets a breakdown (`$J=` jog bodies, `$110=5000` setting writes, FluidNC `$Long/Names`, `G10 L2`/`L20`, parameter assignments, `(MSG, …)` / `NCSENDER_PAUSE` comments), with the modes it runs under and what it inherits from earlier lines. **Edit** opens the file as stored on ncSender (not the copy other plugins changed on load) in a code editor: definitions follow the cursor, problems are checked as you type (G4 seconds, rapids into uncut material, no feed, arcs without a centre, codes your controller can't run), find and replace, code suggestions, touch keys, Tools that change many lines at once (feeds, spindle speed, cut depths, rounding, inches to mm, tidying), Insert with your own snippets, an Outline of operations and tool changes with folding, a preview map with a travel check against `$130`–`$132`, Run from line, and History of earlier saves. **Save**, **Save as** and **Commit to job** (run it without changing the file); editing locks while a job runs. The editor is [CodeMirror 5](https://codemirror.net/5/) (MIT), shipped unchanged in `vendor/codemirror/`.
+
+<p>
+<img src=".github/readme-images/editor.png" width="420" alt="The G-code Editor on a portrait screen: the file, the preview map and the line's definitions">
+<img src=".github/readme-images/editor-tools.png" width="420" alt="Scale feed rates, listing every line it will change">
+</p>
+
+<img src=".github/readme-images/editor-landscape.png" width="860" alt="The G-code Editor in landscape, with the Outline of operations and tool changes">
 
 **Manual tab** — the [official ncSender manual](https://siganberg.github.io/ncSender.manual/) embedded right in the dialog, with Back, Forward and Home buttons.
 
-**Picks up where you left off** — close the dialog and open it again (Tools menu or a Console lookup) and every tab is as you left it: search, scroll positions, pasted code, the Explorer map and selection, the manual page.
+**Picks up where you left off** — close the dialog and open it again (Tools menu or a Console lookup) and every tab is as you left it: search, scroll positions, the scratch pad, unsaved edits, the Explorer map and selection, the manual page.
 
 **Settings tab** — terminal-lookup options, the keyboard shortcut that opens G-code Explorer (shared with ncSender's Settings → Controls), plus full source attribution and controller-applicability notes.
 
@@ -64,6 +73,7 @@ Compiled from the [Sienci Labs SLB firmware documentation](https://resources.sie
 - `gcode-database.js` — the documentation database (entry `params` drive the line explainer, `keywords` drive search; `CONTROLLER_SUPPORT` and `SETTING_NOTES` hold the Grbl 1.1 / FluidNC differences)
 - `build/dialog-core.html` — the shared UI (all tabs)
 - `build/navigator-panel.html` — the Explorer tab (2D toolpath map)
+- `build/editor.js` — the G-code Editor's Edit mode (CodeMirror 5 in `vendor/codemirror/`, unchanged from npm)
 - `build/commands-logic.js` — terminal interception logic
 - `build/config-template.html` — thin wrapper choosing the default tab per context
 
@@ -71,10 +81,10 @@ Compiled from the [Sienci Labs SLB firmware documentation](https://resources.sie
 node build/build.mjs             # regenerate commands.js and config.html
 node test/run-all.mjs            # every test (the e2e-* suites need Playwright with Chromium)
 .scripts/package.sh v2.1.5-test1 # dist/com.cncdocs.gcode-reference_v2.1.5-test1.zip, as the release packs it
-node test/shots.cjs              # release-note screenshots (portrait 1080x1920) into test/out/
+node test/shots.cjs              # screenshots (portrait 1080x1920, or --landscape) into test/out/
 ```
 
-`index.js` adapts the same `commands.js` logic to the Node-based ncSender platforms (v1/pro-v1). The browser tests run the plugin in a stand-in ncSender (ncSender's dialog CSS and a mock API); the options for `test/shots.cjs` are listed at the top of that file. Working on this repo with Claude Code: [CLAUDE.md](CLAUDE.md).
+`index.js` adapts the same `commands.js` logic to the Node-based ncSender platforms (v1/pro-v1). The browser tests run the plugin in a stand-in ncSender (ncSender's dialog CSS and a mock API); the options for `test/shots.cjs` are listed at the top of that file, and the README's screenshots live in `.github/readme-images/`. Working on this repo with Claude Code: [CLAUDE.md](CLAUDE.md).
 
 ### Releasing
 
