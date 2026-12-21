@@ -205,6 +205,14 @@ committed. Never edit them; rebuild after every source change.
   you changed.
 
 ## Gotchas
+- ncSender's jog keys (`keyboard-manager.ts`) listen on the window in the capture
+  phase, ahead of the plugin, and skip keys typed into editors. Outside the
+  Explorer tab `#gref-root` carries the `monaco-editor` class and keeps the focus
+  (`guardSync` in `dialog-core.html`), so those keys stay in the dialog; keys that
+  can't move the machine are re-sent to ncSender. Monaco's own styles for that
+  class are undone in `#gref-root.monaco-editor`. Test: `e2e-keys`.
+- The Explorer's layer list floats over the map's left side; `fit()` keeps the
+  drawing clear of it (`legendInset`).
 - `test/async.mjs` runs the dialog script in a fake DOM. Any new DOM or window
   API used at load time needs a stub there.
 - In Playwright, `Shift+1` types "1". Use `Shift+Digit1`.

@@ -87,7 +87,10 @@
   }
   .gn-btn:hover { border-color: var(--gn-accent); }
   .gn-actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
-  .gn-actions-grid .gn-btn { margin: 0; padding: 8px 6px; font-size: 12px; white-space: normal; line-height: 1.25; }
+  /* one line each, short labels (the tooltips say what each does); !important
+     beats the host dialog's own button padding */
+  .gn-actions-grid .gn-btn { margin: 0; padding: 6px 6px !important; font-size: 12.5px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; line-height: 1.2; min-height: 0 !important; }
   .gn-btn.primary { background: var(--gn-accent); color: #fff; border-color: var(--gn-accent); }
   .gn-btn.danger { background: transparent; border-color: var(--gn-danger); color: var(--gn-danger); }
   /* !important: the host plugin dialog applies its own teal styling to
@@ -115,8 +118,20 @@
   .gn-warn { color: #dcbf3c; font-size: 11px; margin-top: 4px; }
   .gn-error { color: var(--gn-danger); font-size: 12px; margin-top: 6px; }
   /* wraps onto a second row when narrow instead of breaking each label */
-  .gn-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; margin-top: 6px; opacity: 0.85; flex: 0 0 auto; }
-  .gn-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  /* the layer list floats over the map's left side as one column, like
+     ncSender's own Laser / Machine / Zones toggles, so the map gets the
+     tab's full height; Fit keeps the drawing clear of it (legendInset) */
+  .gn-legend { position: absolute; top: 8px; left: 8px; z-index: 2;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    font-size: 11.5px; padding: 6px 6px; border-radius: 6px;
+    background: rgba(20, 23, 28, 0.78); border: 1px solid var(--gn-border);
+    max-height: calc(100% - 40px); overflow-y: auto; scrollbar-width: thin; }
+  body.theme-light .gn-legend { background: rgba(255, 255, 255, 0.85); }
+  .gn-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .gn-legend #gn-zfilter-wrap { flex-direction: column; align-items: flex-start !important; gap: 2px !important;
+    margin-top: 4px; padding: 4px 4px 0; border-top: 1px solid var(--gn-border); }
+  .gn-legend #gn-zfilter { width: 120px !important; }
+  .gn-legend #gn-power-note, .gn-legend #gn-depth-note { margin-left: 0 !important; padding: 0 4px; }
   /* Portrait screens (ncSender's 1080x1920 kiosk): the map on top at full
      width, the three control boxes side by side beneath it - like
      ncSender's own portrait layout - instead of a tall, narrow map. */
@@ -246,20 +261,20 @@
         <button class="gn-fit-btn" id="gn-line-fit">&#8689; Fit</button>
         <div class="gn-zoom-hint">scroll / pinch = zoom &middot; drag = pan &middot; drag marker = creep &middot; click = select &middot; hold-click / right-click = set point &middot; touch long-press = menu</div>
         <svg id="gn-line-svg"></svg>
-      </div>
-      <div class="gn-legend" id="gn-legend">
-        <span class="gn-legend-item" data-layer="rapid" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-rapid)"></i>Rapid (G0)</span>
-        <span class="gn-legend-item" data-layer="feed" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-feed)"></i>Feed (G1/2/3)</span>
-        <span class="gn-legend-item" data-layer="selline" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-accent)"></i>Selected line</span>
-        <span class="gn-legend-item" data-layer="contour" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-hull)"></i>Outer contour</span>
-        <span class="gn-legend-item" data-layer="jobstart" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-jobstart)"></i>Job start</span>
-        <span class="gn-legend-item" data-layer="jobend" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-danger)"></i>Job end</span>
-        <span class="gn-legend-item" data-layer="selpoint" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-select)"></i>Selected point</span>
-        <span class="gn-legend-item" data-layer="spindle" title="Click to hide/show this layer"><i class="gn-swatch" style="background:rgba(255,255,255,0.75)"></i>Spindle</span>
-        <span style="flex:1"></span><span id="gn-zfilter-wrap" style="display:none; align-items:center; gap:6px;" title="Hide moves that stay above this Z. Filters the display only (some CAM never emits rapids but still lifts Z between cuts) - the traced contour is unaffected."><span style="white-space:nowrap;">Z &#8804; <b id="gn-zfilter-val">off</b></span><input type="range" id="gn-zfilter" style="width:130px;" /></span>
-        <span class="gn-legend-item" data-layer="moves" id="gn-moves-item" style="display:none;" title="Hairline overlay of every move on top of the power shading, so lines stay visible and clickable"><i class="gn-swatch" style="background:#c8d2dc"></i>Moves</span>
-        <span id="gn-power-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are shaded by commanded S: faint/invisible = laser off or low power, solid = full power">&#9673;&nbsp;shaded by power (S)</span>
-        <span id="gn-depth-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are tinted by Z depth: lighter = shallower pass, darker = deeper pass">&#9673;&nbsp;tinted by depth (Z)</span>
+        <div class="gn-legend" id="gn-legend">
+          <span class="gn-legend-item" data-layer="rapid" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-rapid)"></i>Rapid (G0)</span>
+          <span class="gn-legend-item" data-layer="feed" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-feed)"></i>Feed (G1/2/3)</span>
+          <span class="gn-legend-item" data-layer="selline" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-accent)"></i>Selected line</span>
+          <span class="gn-legend-item" data-layer="contour" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-hull)"></i>Outer contour</span>
+          <span class="gn-legend-item" data-layer="jobstart" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-jobstart)"></i>Job start</span>
+          <span class="gn-legend-item" data-layer="jobend" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-danger)"></i>Job end</span>
+          <span class="gn-legend-item" data-layer="selpoint" title="Click to hide/show this layer"><i class="gn-swatch" style="background:var(--gn-select)"></i>Selected point</span>
+          <span class="gn-legend-item" data-layer="spindle" title="Click to hide/show this layer"><i class="gn-swatch" style="background:rgba(255,255,255,0.75)"></i>Spindle</span>
+          <span id="gn-zfilter-wrap" style="display:none; align-items:center; gap:6px;" title="Hide moves that stay above this Z. Filters the display only (some CAM never emits rapids but still lifts Z between cuts) - the traced contour is unaffected."><span style="white-space:nowrap;">Z &#8804; <b id="gn-zfilter-val">off</b></span><input type="range" id="gn-zfilter" style="width:130px;" /></span>
+          <span class="gn-legend-item" data-layer="moves" id="gn-moves-item" style="display:none;" title="Hairline overlay of every move on top of the power shading, so lines stay visible and clickable"><i class="gn-swatch" style="background:#c8d2dc"></i>Moves</span>
+          <span id="gn-power-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are shaded by commanded S: faint/invisible = laser off or low power, solid = full power">&#9673;&nbsp;shaded by power (S)</span>
+          <span id="gn-depth-note" style="display:none; font-size:11px; opacity:0.75; margin-left:4px;" title="Feed lines are tinted by Z depth: lighter = shallower pass, darker = deeper pass">&#9673;&nbsp;tinted by depth (Z)</span>
+        </div>
       </div>
     </div>
     <div class="gn-controls-col">
@@ -277,12 +292,12 @@
           <div class="gn-analysis-row" id="gn-an-end"></div>
         </div>
         <div class="gn-actions-grid" style="margin:8px 0 0;">
-        <button class="gn-btn" id="gn-sfl-btn" style="background:#7a5a1e; border-color:#8a6a2e;" title="Start the loaded job from the selected line using ncSender's resume engine: safe-Z retract, tool check, XY pre-position, spindle spin-up, approach + controlled plunge. You review the sequence before anything moves.">Start From Line&hellip;</button>
-        <button class="gn-btn" id="gn-retract-btn" title="Raises Z to the safe height (app setting or custom below). Also applied before Trace Contour Outline and Rapid to Point when the checkbox is on.">Retract to Safe Z</button>
+        <button class="gn-btn" id="gn-sfl-btn" style="background:#7a5a1e; border-color:#8a6a2e;" title="Start the loaded job from the selected line using ncSender's resume engine: safe-Z retract, tool check, XY pre-position, spindle spin-up, approach + controlled plunge. You review the sequence before anything moves.">Start from</button>
+        <button class="gn-btn" id="gn-retract-btn" title="Raises Z to the safe height (app setting or custom below). Also applied before Trace Outline and Rapid to Point when the checkbox is on.">Safe Z</button>
         </div>
         <div class="gn-checkbox-row" style="margin-top:8px;">
           <input type="checkbox" id="gn-raisez" checked />
-          <label for="gn-raisez" style="margin:0;" title="Applies to both Trace Contour Outline and Rapid to Point, including map-menu rapids.">Raise Z to safe height first</label>
+          <label for="gn-raisez" style="margin:0;" title="Applies to both Trace Outline and Rapid to Point, including map-menu rapids.">Raise Z to safe height first</label>
         </div>
         <div class="gn-checkbox-row" style="margin-bottom:0;">
           <input type="checkbox" id="gn-preset-z-toggle" />
@@ -326,7 +341,7 @@
         </div>
         <div class="gn-actions-grid" style="margin:0;">
         <button class="gn-btn yellow" id="gn-rapid-point-btn" title="Moves to the yellow marker: the creep position, a contour vertex, or a snapped point from the map menu. Use it to eyeball clearance over your stock before starting a job.">Rapid to Point</button>
-        <button class="gn-btn pink" id="gn-trace-contour-btn" title="Runs the spindle around the purple outline with rapids and returns to the first vertex — like ncSender's built-in Trace Outline, but following the true silhouette instead of a bounding box.">Trace Contour Outline&hellip;</button>
+        <button class="gn-btn pink" id="gn-trace-contour-btn" title="Runs the spindle around the purple outline with rapids and returns to the first vertex — like ncSender's built-in Trace Outline, but following the true silhouette instead of a bounding box.">Trace Outline</button>
         </div>
         <div class="gn-error" id="gn-line-error"></div>
 
@@ -1867,6 +1882,14 @@
     return px / this.scale;
   };
 
+  // how much of the map's left side the floating layer list covers
+  function legendInset(rect, w) {
+    var lg = document.getElementById('gn-legend');
+    if (!lg || !lg.offsetParent || !lg.getBoundingClientRect) return 0;
+    var r = lg.getBoundingClientRect();
+    var inset = r.right - rect.left - 4;
+    return inset > 0 && inset < w * 0.4 ? inset : 0;
+  }
   Viewer.prototype.fit = function () {
     if (!this.parsed) return;
     var rect = this.svg.getBoundingClientRect();
@@ -1874,10 +1897,11 @@
     var b = this.parsed.bounds;
     var bw = Math.max(b.maxX - b.minX, 0.001);
     var bh = Math.max(b.maxY - b.minY, 0.001);
-    var s = Math.min((w - 2 * FIT_PAD) / bw, (h - 2 * FIT_PAD) / bh);
+    var inset = legendInset(rect, w);
+    var s = Math.min((w - inset - 2 * FIT_PAD) / bw, (h - 2 * FIT_PAD) / bh);
     this.minScale = s;
     this.scale = s;
-    this.tx = (w - s * bw) / 2 - s * b.minX;
+    this.tx = inset + (w - inset - s * bw) / 2 - s * b.minX;
     this.ty = (h - s * bh) / 2 + s * b.maxY;
     this.userTransformed = false;
     this._fitted = true;
