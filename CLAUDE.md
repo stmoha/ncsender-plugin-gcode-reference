@@ -4,7 +4,8 @@ An ncSender plugin (`com.cncdocs.gcode-reference`, called "G-code & grblHAL
 Reference" before 2.0.0) made with Stefan (GitHub `stmoha`). It has five tabs:
 - **Reference:** G/M codes, `$` commands and numbered settings for grblHAL,
   Grbl 1.1 and FluidNC.
-- **G-code:** explains the loaded file or pasted code line by line.
+- **G-code Editor:** View explains the loaded file or the scratch pad line by
+  line; Edit is a CodeMirror 5 editor with tools, save and commit (2.3.0).
 - **Explorer:** a 2D toolpath map with line checks and jogging. It was merged in
   from the retired G-code Navigator plugin at 2.0.0.
 - **NC Manual** and **Settings.**
@@ -26,8 +27,10 @@ commands: README › Development.
   want anything that needs his laptop running.
 - **Release notes tally.** Most people skip versions, so notes roll up recent
   releases (format below).
-- **Screenshots for anything visible**, taken on a portrait 1080×1920 screen
-  (ncSender's kiosk). Check layout changes in landscape and portrait.
+- **Screenshots for anything visible**, at exactly 1920×1080 or 1080×1920
+  (one pixel per CSS pixel; 1.5× looked too sparse to him). Favour landscape,
+  since it means less scrolling, with a portrait one now and then to show both
+  work. Check layout changes in landscape and portrait.
 - **Plain words** in the UI and notes: say what to do and why, with no jargon a
   hobbyist wouldn't use.
 - His machine runs grblHAL with ncSender set to Imperial. His jobs are often
@@ -40,12 +43,19 @@ commands: README › Development.
      release that has been out about a week. Rolled-up sections get a
      `(X.Y.Z)` suffix, and earlier releases' notes are kept in full.
 - Screenshots live in `.github/release-images/` (left out of the ZIP).
+  The README's own screenshots are `.github/readme-images/` (fixed names,
+  relative links), drawn by `node test/readme-shots.cjs` (one portrait,
+  the rest landscape); redo them when a tab's look changes. For release
+  notes, `test/shots.cjs --scale 1` (add `--landscape`).
   - Make them with `node test/shots.cjs --version vX.Y.Z` (options at the top of
     the file).
-  - In the notes, use `<img src="…" width="420">` pointing at raw.githubusercontent
-    URLs **pinned to a commit SHA**: commit the images first, then link them.
-  - Published notes can't be edited from the session, so a screenshot fix
-    needs a new release.
+  - In the notes, use `<img src="…" width="720">` (landscape) or `width="360"`
+    (portrait) pointing at raw.githubusercontent URLs **pinned to a commit
+    SHA**: commit the images first, then link them.
+  - Published notes can't be edited from the session. To fix them, update
+    `latest_release.md` on `main` and have Stefan paste it in at
+    `…/releases/edit/vX.Y.Z` (done for 2.3.0's screenshots). The Discord post
+    can't be changed.
 - **Merging to `main` is the release.** A push to `main` whose `manifest.json`
   version has no release yet makes the **Build and Release Plugin** workflow run
   every test, then create the tag and release with the ZIP and the notes from
@@ -153,6 +163,24 @@ committed. Never edit them; rebuild after every source change.
     machine.
   - Controller: `loadMachineSettings`. Shortcut setting: `initShortcut`.
   - One live instance: `rescue`/`adopt`, near the end.
+- `build/editor.js` is the G-code Editor's Edit mode, pasted by the build into
+  dialog-core's script at `/*__EDITOR_JS__*/`, so it shares `state`,
+  `renderExplainOutput`, `modalAt` and friends. Everything is `ED.*` / `ed*`.
+  - CodeMirror 5.65.21 lives unchanged in `vendor/codemirror/` (the registry
+    bot approves files identical to npm). It is fetched through
+    `/api/plugins/<id>/icon?file=vendor/...` on first Edit and run as script
+    text with `define`/`exports` hidden.
+  - It edits the file from `job.sourceFile` (`/api/gcode-files/file`), never
+    `current/download`, which other plugins may have changed on load.
+  - Save keeps the old version in `.gcode-explorer/history/<path>/` (dot folders
+    are hidden from ncSender's file list), last 10, with `index.json`.
+  - Snippets are in the plugin settings (`snippets`); ncSender stores those
+    whole, so always write through `pluginSettingsSave` (read, merge, PUT).
+  - Run from line is on only when the editor text equals what ncSender runs
+    (`ED.file.jobText`); it hands over to the Explorer's start-from-line check.
+- Full screen: `applyTabWidth` adds `gex-full` to ncSender's dialog container,
+  which hides ncSender's title bar for ours (`.gref-brandbar`, `grefClose`
+  presses ncSender's hidden ✕ so `rescue` runs). `rescue` removes the class.
 - `build/navigator-panel.html` is the Explorer tab: the parser (`parseGcode`,
   which normalizes every line to mm), map, line analysis, creep, contour and jog,
   plus units (`applyUnits`, `refreshAppSettings`, `safeZCmd`).
@@ -205,6 +233,14 @@ committed. Never edit them; rebuild after every source change.
   you changed.
 
 ## Gotchas
+- ncSender's jog keys (`keyboard-manager.ts`) listen on the window in the capture
+  phase, ahead of the plugin, and skip keys typed into editors. Outside the
+  Explorer tab `#gref-root` carries the `monaco-editor` class and keeps the focus
+  (`guardSync` in `dialog-core.html`), so those keys stay in the dialog; keys that
+  can't move the machine are re-sent to ncSender. Monaco's own styles for that
+  class are undone in `#gref-root.monaco-editor`. Test: `e2e-keys`.
+- The Explorer's layer list floats over the map's left side; `fit()` keeps the
+  drawing clear of it (`legendInset`).
 - `test/async.mjs` runs the dialog script in a fake DOM. Any new DOM or window
   API used at load time needs a stub there.
 - In Playwright, `Shift+1` types "1". Use `Shift+Digit1`.

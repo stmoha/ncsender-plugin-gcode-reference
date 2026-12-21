@@ -26,8 +26,9 @@ ID=$(jq -r '.id' manifest.json)
 RELEASE_URL="https://github.com/${REPO}/releases/tag/${TAG}"
 ZIP_URL="https://github.com/${REPO}/releases/download/${TAG}/${ID}_${TAG}.zip"
 
-# Screenshots: the <img src> URLs, in order (Discord shows up to four).
-mapfile -t IMAGES < <(grep -o '<img [^>]*src="[^"]*"' "$NOTES" | sed 's/.*src="\([^"]*\)".*/\1/' | head -4)
+# Screenshots: the <img src> URLs of this release's part, in order (Discord
+# shows up to four; the rolled-up releases' images stay out).
+mapfile -t IMAGES < <(awk '/^## Also new since/ { exit } { print }' "$NOTES" | grep -o '<img [^>]*src="[^"]*"' | sed 's/.*src="\([^"]*\)".*/\1/' | head -4)
 
 # Text: this release's part of the notes, in Discord's markdown. Discord
 # shows no HTML and no headings inside embeds, so headings become bold
