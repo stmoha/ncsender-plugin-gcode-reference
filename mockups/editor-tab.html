@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G-code Explorer: Editor tab (mockup)</title>
+<style>
+  :root {
+    --bg: #11161c; --surface: #1a2027; --muted: #232a33; --border: #333a45;
+    --text: #e8eaed; --text2: #9aa4b2; --accent: #10b981; --accent-dim: #0f3b31;
+    --warn: #f5b041; --err: #f87171; --info: #60a5fa;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --lh: 22px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0f13; color: var(--text);
+               font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .mock-bar { height: 30px; display: flex; align-items: center; gap: 14px; padding: 0 14px;
+              font-size: 12px; color: #c9b27a; background: #2a2414; border-bottom: 1px solid #4a3f22; }
+  .mock-bar label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .dlg { position: absolute; top: 30px; left: 0; right: 0; bottom: 0; margin: 12px;
+         background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+         display: flex; flex-direction: column; overflow: hidden; }
+  .dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px;
+              border-bottom: 1px solid var(--border); }
+  .dlg-head h1 { margin: 0; font-size: 22px; }
+  .x { background: none; border: 0; font-size: 26px; color: var(--text2); }
+  .tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .tab { background: none; border: 0; padding: 14px 14px; color: var(--text2); font-size: 15px;
+         border-bottom: 3px solid transparent; display: flex; align-items: center; gap: 8px; }
+  .tab svg { width: 16px; height: 16px; }
+  .tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+  .tab .new { font-size: 10px; font-weight: 700; letter-spacing: .05em; color: #062b20; background: var(--accent);
+              border-radius: 4px; padding: 1px 5px; }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 16px 10px; gap: 10px; }
+
+  /* toolbar */
+  .tb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fname { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; margin-right: 6px; }
+  .fname .path { color: var(--text2); font-weight: 400; font-size: 13px; }
+  .dirty { font-size: 12px; color: var(--warn); border: 1px solid #6b5422; background: #2a2414;
+           border-radius: 999px; padding: 2px 9px; font-weight: 500; }
+  .dirty.clean { color: var(--text2); border-color: var(--border); background: transparent; }
+  .job { font-size: 12px; color: var(--info); border: 1px solid #284a73; background: #13233a;
+         border-radius: 999px; padding: 2px 9px; font-weight: 500; }
+  .sp { flex: 1; }
+  .hintbar { font-size: 12px; color: var(--text2); }
+  @media (max-width: 1300px) { .hintbar { display: none; } }
+  .frow { display: flex; gap: 6px; align-items: center; flex: 1 1 100%; flex-wrap: wrap; }
+  .btn { background: var(--muted); border: 1px solid var(--border); border-radius: 7px; padding: 8px 12px;
+         font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px; min-height: 38px; white-space: nowrap; }
+  .btn:hover { border-color: #4a5462; background: #2a323d; }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .btn.icon { padding: 8px 9px; }
+  .btn.pri { background: var(--accent); border-color: var(--accent); color: #04221a; font-weight: 600; }
+  .btn.pri:hover { background: #14c993; }
+  .btn.on { border-color: var(--accent); color: var(--accent); }
+  .btn[disabled] { opacity: .4; cursor: default; }
+  .sep { width: 1px; height: 26px; background: var(--border); margin: 0 4px; }
+  .kbd { font-family: var(--mono); font-size: 11px; color: var(--text2); border: 1px solid var(--border);
+         border-radius: 4px; padding: 0 4px; }
+  .menu-wrap { position: relative; }
+  .menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 290px; display: none;
+          background: #1e252e; border: 1px solid #424c5a; border-radius: 8px; padding: 5px;
+          box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+  .menu.open { display: block; }
+  .menu button { display: flex; width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px;
+                 border-radius: 5px; font-size: 13.5px; gap: 10px; align-items: baseline; }
+  .menu button:hover { background: var(--muted); }
+  .menu button small { color: var(--text2); font-size: 12px; margin-left: auto; padding-left: 12px; }
+  .menu .mh { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text2); padding: 8px 10px 3px; }
+
+  /* find / tool rows */
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px; border: 1px solid var(--border);
+         background: var(--muted); border-radius: 8px; }
+  .row[hidden] { display: none; }
+  .in { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+        padding: 8px 10px; font-family: var(--mono); font-size: 13.5px; min-height: 36px; }
+  .in:focus { outline: none; border-color: var(--accent); }
+  .in.find { flex: 1 1 220px; min-width: 160px; }
+  .in.small { width: 80px; }
+  .tog { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px;
+         font-family: var(--mono); font-size: 12.5px; min-height: 36px; color: var(--text2); }
+  .tog.on { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .cnt { font-size: 12.5px; color: var(--text2); min-width: 74px; text-align: center; }
+  .rowlabel { font-size: 13.5px; }
+  select.in { font-family: inherit; }
+
+  /* main split */
+  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 500px; gap: 12px; }
+  .side { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  @media (orientation: portrait) {
+    .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 60fr) minmax(0, 40fr); }
+    .side { flex-direction: row; }
+    .side .panel { flex: 1 1 0; min-width: 0; }
+    .side .pv { flex: 0 0 340px; height: auto; }
+  }
+
+  /* editor */
+  .edwrap { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px;
+            background: #161b22; overflow: hidden; }
+  .lock { display: none; padding: 8px 12px; font-size: 13px; background: #13233a; color: #9cc3f5;
+          border-bottom: 1px solid #284a73; }
+  .locked .lock { display: block; }
+  .ed { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
+  .gut { flex: none; width: 74px; overflow: hidden; background: #141920; border-right: 1px solid var(--border);
+         font-family: var(--mono); font-size: 13px; color: #5d6876; user-select: none; position: relative; }
+  .gut-in { position: absolute; left: 0; right: 0; top: 0; padding-top: 8px; }
+  .g { height: var(--lh); line-height: var(--lh); display: flex; align-items: center; padding-right: 10px; position: relative; }
+  .g .num { flex: 1; text-align: right; }
+  .g.cur .num { color: var(--text); }
+  .g .chg { position: absolute; right: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; }
+  .g.mod .chg { background: var(--info); }
+  .g.add .chg { background: var(--accent); }
+  .g.del::after { content: ""; position: absolute; right: -1px; bottom: -4px; border: 4px solid transparent;
+                  border-left: 6px solid var(--err); }
+  .g .pb { width: 14px; text-align: center; font-size: 13px; margin-left: 4px; }
+  .pb.warn { color: var(--warn); } .pb.err { color: var(--err); } .pb.info { color: var(--info); }
+  .code { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+  .hl, .ta { margin: 0; padding: 8px 14px 40px; font-family: var(--mono); font-size: 14px; line-height: var(--lh);
+             white-space: pre; tab-size: 4; letter-spacing: 0; }
+  .hl { position: absolute; top: 0; left: 0; min-width: 100%; pointer-events: none; }
+  .hl .l { height: var(--lh); }
+  .hl .l.cur { background: rgba(255,255,255,.045); box-shadow: inset 2px 0 0 var(--accent); }
+  .hl .l.sel { background: rgba(16,185,129,.14); }
+  .ta { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; border: 0; outline: none; overflow: auto;
+        background: transparent; color: transparent; caret-color: #fff; }
+  .ta::selection { background: rgba(96,165,250,.35); color: transparent; }
+  mark { background: rgba(245,176,65,.28); color: inherit; border-radius: 2px; outline: 1px solid rgba(245,176,65,.5); }
+  mark.now { background: rgba(245,176,65,.6); }
+  .sq { text-decoration: underline wavy; text-underline-offset: 4px; }
+  .sq.warn { text-decoration-color: var(--warn); } .sq.err { text-decoration-color: var(--err); }
+  .c-cmt { color: #7f8a99; font-style: italic; }
+  .c-g0 { color: #f59e0b; font-weight: 700; } .c-g1 { color: #60a5fa; font-weight: 700; }
+  .c-g { color: #c792ea; } .c-m { color: #e5c07b; } .c-x { color: #f87171; } .c-y { color: #34d399; }
+  .c-z { color: #60a5fa; } .c-f { color: #d9c27a; } .c-s { color: #f0a27a; } .c-t { color: #22d3ee; font-weight: 700; }
+  .c-ij { color: #a78bfa; } .c-p { color: #f0a27a; } .c-n { color: #5d6876; } .c-pct { color: #5d6876; }
+  .ac { position: absolute; z-index: 20; display: none; min-width: 330px; max-height: 260px; overflow: auto;
+        background: #1e252e; border: 1px solid #424c5a; border-radius: 7px; box-shadow: 0 10px 26px rgba(0,0,0,.5); padding: 4px; }
+  .ac.open { display: block; }
+  .ac div { display: flex; gap: 10px; padding: 6px 9px; border-radius: 4px; font-size: 13px; cursor: pointer; }
+  .ac div b { font-family: var(--mono); color: var(--accent); min-width: 44px; }
+  .ac div span { color: var(--text2); }
+  .ac div.on { background: var(--accent-dim); }
+  .ac div.on span { color: var(--text); }
+  .keys { display: none; gap: 5px; padding: 7px; border-top: 1px solid var(--border); background: #141920; flex-wrap: wrap; }
+  .keys.open { display: flex; }
+  .keys button { min-width: 50px; min-height: 46px; border-radius: 7px; background: var(--muted); border: 1px solid var(--border);
+                 font-family: var(--mono); font-size: 17px; }
+  .keys button.wide { min-width: 84px; font-family: inherit; font-size: 13px; }
+  .status { display: flex; gap: 14px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--border);
+            font-size: 12.5px; color: var(--text2); background: #141920; flex-wrap: wrap; }
+  .status b { color: var(--text); font-weight: 500; }
+  .status .pbs { display: flex; gap: 10px; }
+
+  /* side panels */
+  .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px;
+           background: var(--muted); overflow: hidden; }
+  .ptabs { display: flex; border-bottom: 1px solid var(--border); flex: none; }
+  .ptab { flex: 1; background: none; border: 0; padding: 11px 6px; font-size: 13px; color: var(--text2);
+          border-bottom: 2px solid transparent; white-space: nowrap; }
+  .ptab.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  .ptab .n { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; margin-left: 4px;
+             background: #3a3220; color: var(--warn); }
+  .ptab .n.z { background: var(--surface); color: var(--text2); }
+  .pbody { flex: 1; min-height: 0; overflow: auto; padding: 12px; font-size: 13.5px; }
+  .card { border: 1px solid var(--border); border-radius: 7px; background: var(--surface); margin-bottom: 10px; overflow: hidden; }
+  .card-h { padding: 9px 12px; font-family: var(--mono); font-size: 14px; border-bottom: 1px solid var(--border);
+            display: flex; gap: 10px; align-items: center; }
+  .card-h .ln { color: var(--text2); }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .bd { font-size: 12px; border-radius: 999px; padding: 2px 9px; background: var(--muted); }
+  .bd.carry { border: 1px solid #8a6d2a; color: #f2c66d; background: transparent; }
+  .wd { display: grid; grid-template-columns: 88px 1fr; gap: 10px; padding: 7px 12px; border-top: 1px solid #2b323c; }
+  .wd:first-of-type { border-top: 0; }
+  .wd code { font-family: var(--mono); font-weight: 700; }
+  .wd .t { line-height: 1.4; } .wd .t small { display: block; color: var(--text2); font-size: 12.5px; }
+  .hint { color: var(--text2); font-size: 12.5px; padding: 2px 2px 10px; }
+  .prob { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 9px 10px; border: 1px solid var(--border);
+          border-radius: 7px; background: var(--surface); margin-bottom: 8px; cursor: pointer; }
+  .prob:hover { border-color: #4a5462; }
+  .prob .w { font-weight: 600; } .prob .d { color: var(--text2); font-size: 12.5px; margin-top: 2px; line-height: 1.4; }
+  .prob .fix { margin-top: 7px; font-size: 12.5px; padding: 4px 9px; border-radius: 5px; background: var(--accent-dim);
+               border: 1px solid #1d6b55; color: #7ee2c0; }
+  .ol { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+  .ol:hover { background: var(--surface); }
+  .ol .ln { font-family: var(--mono); color: var(--text2); font-size: 12px; min-width: 34px; text-align: right; }
+  .ol.tool { margin-top: 8px; background: var(--surface); border: 1px solid var(--border); }
+  .ol.tool b { color: #22d3ee; font-family: var(--mono); }
+  .ol .meta { margin-left: auto; color: var(--text2); font-size: 12px; font-family: var(--mono); }
+  .ol.op { padding-left: 26px; }
+  .hunk { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 10px; background: var(--surface); }
+  .hunk-h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--text2);
+            border-bottom: 1px solid var(--border); }
+  .hunk-h button { margin-left: auto; font-size: 12px; padding: 3px 9px; border-radius: 5px; background: var(--muted);
+                   border: 1px solid var(--border); }
+  .dl { font-family: var(--mono); font-size: 13px; padding: 1px 10px; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  .dl.minus { background: rgba(248,113,113,.11); color: #f3a5a5; }
+  .dl.plus { background: rgba(16,185,129,.13); color: #8ee6c6; }
+  .dl .sgn { display: inline-block; width: 14px; color: var(--text2); }
+  .pv { flex: none; height: 300px; border: 1px solid var(--border); border-radius: 8px; background: #141920; position: relative;
+        display: flex; flex-direction: column; overflow: hidden; }
+  .pv-h { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 12.5px; color: var(--text2);
+          border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .pv-h b { color: var(--text); font-weight: 600; }
+  .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .lg i { width: 16px; height: 0; border-top: 2px solid; display: inline-block; }
+  .pv svg { flex: 1; width: 100%; min-height: 0; }
+
+  /* modal + toast */
+  .ov { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .ov.open { display: flex; }
+  .modal { width: min(820px, 94vw); max-height: 86vh; display: flex; flex-direction: column; background: var(--surface);
+           border: 1px solid #424c5a; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .modal h2 { margin: 0; font-size: 18px; padding: 18px 20px 6px; }
+  .modal .sub { padding: 0 20px 12px; color: var(--text2); font-size: 13.5px; line-height: 1.45; }
+  .modal .mb { flex: 1; overflow: auto; padding: 0 20px 10px; }
+  .modal .mf { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); justify-content: flex-end; flex-wrap: wrap; }
+  .tree { border: 1px solid var(--border); border-radius: 7px; background: var(--muted); padding: 6px; margin-bottom: 12px; }
+  .tree button { display: flex; width: 100%; gap: 8px; background: none; border: 0; padding: 8px 10px; border-radius: 5px; font-size: 13.5px; }
+  .tree button.on { background: var(--accent-dim); color: #8ee6c6; }
+  .tree button.sub { padding-left: 30px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text2); }
+  .opt { display: flex; gap: 8px; align-items: center; font-size: 13.5px; margin-top: 12px; }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 60; display: none;
+           background: #0f3b31; border: 1px solid #1d6b55; color: #b9f3de; padding: 11px 18px; border-radius: 8px; font-size: 14px;
+           box-shadow: 0 10px 30px rgba(0,0,0,.5); max-width: 90vw; }
+  .toast.open { display: block; }
+</style>
+</head>
+<body>
+<div class="mock-bar">
+  <span><b>MOCKUP</b> — nothing is saved or sent. Try typing, Ctrl+F / Ctrl+H, Ctrl+/, the Tools and Insert menus, and Save.</span>
+  <span class="sp"></span>
+  <label><input type="checkbox" id="simRun"> Pretend a job is running</label>
+</div>
+
+<div class="dlg">
+  <div class="dlg-head"><h1>G-code Explorer</h1><button class="x" aria-label="Close">✕</button></div>
+  <nav class="tabs" aria-label="Tabs">
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z"/></svg>Reference</button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h0"/></svg>G-code</button>
+    <button class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Editor <span class="new">NEW</span></button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8z"/></svg>Explorer</button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>NC Manual</button>
+    <button class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  </nav>
+
+  <div class="body">
+    <!-- toolbar -->
+    <div class="tb">
+      <div class="fname">fixture-labels.nc <span class="path">jobs/shop</span></div>
+      <span class="dirty" id="dirty">3 changes not saved</span>
+      <span class="job" id="jobBadge" hidden>ncSender is running your edited copy</span>
+      <span class="sp"></span>
+      <button class="btn" id="bSaveAs">Save as…</button>
+      <button class="btn" id="bSave" title="Save over the file (Ctrl+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save</button>
+      <button class="btn pri" id="bCommit" title="Load these edits as the job in ncSender, without changing the file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Commit to job</button>
+    </div>
+    <div class="tb">
+      <button class="btn icon" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="btn icon" id="bRedo" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <span class="sep"></span>
+      <button class="btn" id="bFind" title="Find and replace (Ctrl+F, Ctrl+H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Find &amp; replace</button>
+      <div class="menu-wrap">
+        <button class="btn" id="bTools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>Tools ▾</button>
+        <div class="menu" id="mTools">
+          <div class="mh">Change numbers (selection, or whole file)</div>
+          <button data-tool="feed">Scale feed rates…<small>F × %</small></button>
+          <button data-tool="spindle">Set spindle speed…<small>S</small></button>
+          <button data-tool="zshift">Shift Z (deeper / shallower)…<small>Z ±</small></button>
+          <button data-tool="round">Round decimals…<small>X1.25000 → X1.25</small></button>
+          <div class="mh">Tidy up</div>
+          <button data-tool="comment">Comment / uncomment lines<small>Ctrl+/</small></button>
+          <button data-tool="strip">Remove comments</button>
+          <button data-tool="nums">Remove N line numbers</button>
+          <button data-tool="blank">Remove blank lines</button>
+          <button data-tool="dup">Duplicate line<small>Ctrl+D</small></button>
+        </div>
+      </div>
+      <div class="menu-wrap">
+        <button class="btn" id="bInsert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Insert ▾</button>
+        <div class="menu" id="mInsert">
+          <div class="mh">Inserted below the cursor line</div>
+          <button data-snip="pause">Pause with a message<small>M0</small></button>
+          <button data-snip="retract">Lift to safe height<small>G53 G0 Z</small></button>
+          <button data-snip="dwell">Wait for the spindle<small>G4 P3</small></button>
+          <button data-snip="tool">Tool change block<small>M5 … M6 … M3</small></button>
+          <button data-snip="probe">Probe Z (touch plate)<small>G38.2</small></button>
+          <button data-snip="note">Note for the operator<small>(MSG, …)</small></button>
+        </div>
+      </div>
+      <button class="btn" id="bKeys" title="Big G-code keys for the touch screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h0M10 9h0M14 9h0M18 9h0M7 15h10"/></svg>Keys</button>
+      <span class="sp"></span>
+      <span class="hintbar">Ctrl+S save · Ctrl+F find · Ctrl+H replace · Ctrl+/ comment · Alt+↑↓ move line</span>
+    </div>
+
+    <div class="row" id="findRow" hidden>
+      <div class="frow"><input class="in find" id="fq" placeholder="Find  (e.g. F60, or Z-0.0625)" aria-label="Find">
+      <button class="tog" id="oCase" title="Match case">Aa</button>
+      <button class="tog" id="oWord" title="Whole word only: F6 won't match F60">ab|</button>
+      <button class="tog" id="oRe" title="Pattern (regular expression)">.*</button>
+      <button class="tog" id="oSel" title="Only inside the selected lines">in selection</button>
+      <span class="cnt" id="fc">no results</span>
+      <button class="btn icon" id="fPrev" aria-label="Previous match">▲</button>
+      <button class="btn icon" id="fNext" aria-label="Next match">▼</button>
+      <button class="btn icon" id="fClose" aria-label="Close find">✕</button></div>
+      <div class="frow"><input class="in find" id="fr" placeholder="Replace with" aria-label="Replace with">
+      <button class="btn" id="fRep">Replace</button>
+      <button class="btn" id="fAll">Replace all</button>
+      <span class="cnt" style="text-align:left">Enter: next · Shift+Enter: previous · Ctrl+Enter: replace all</span></div>
+    </div>
+
+    <div class="row" id="toolRow" hidden>
+      <span class="rowlabel" id="tLabel"></span>
+      <input class="in small" id="tVal">
+      <span class="rowlabel" id="tUnit"></span>
+      <select class="in" id="tScope" aria-label="Apply to"><option value="sel">selected lines</option><option value="all">whole file</option></select>
+      <span class="cnt" id="tPreview" style="text-align:left; min-width: 0"></span>
+      <span class="sp"></span>
+      <button class="btn pri" id="tApply">Apply</button>
+      <button class="btn" id="tCancel">Cancel</button>
+    </div>
+
+    <div class="main">
+      <div class="edwrap" id="edwrap">
+        <div class="lock">A job is running. Editing is locked so the file can't change under the machine; you can still read and search.</div>
+        <div class="ed">
+          <div class="gut"><div class="gut-in" id="gut"></div></div>
+          <div class="code">
+            <pre class="hl" id="hl" aria-hidden="true"></pre>
+            <textarea class="ta" id="ta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="G-code"></textarea>
+            <div class="ac" id="ac"></div>
+          </div>
+        </div>
+        <div class="keys" id="keys"></div>
+        <div class="status" id="status"></div>
+      </div>
+
+      <div class="side">
+        <div class="panel">
+          <div class="ptabs">
+            <button class="ptab on" data-p="def">Definitions</button>
+            <button class="ptab" data-p="prob">Problems<span class="n" id="nProb">0</span></button>
+            <button class="ptab" data-p="out">Outline</button>
+            <button class="ptab" data-p="chg">Changes<span class="n z" id="nChg">0</span></button>
+          </div>
+          <div class="pbody" id="pbody"></div>
+        </div>
+        <div class="pv">
+          <div class="pv-h"><b>Preview</b>
+            <span class="lg"><i style="border-color:var(--accent)"></i>cut</span>
+            <span class="lg"><i style="border-color:#8a6d2a; border-top-style:dashed"></i>rapid</span>
+            <span class="lg"><i style="border-color:#f87171; border-top-style:dotted"></i>before your edit</span>
+            <span class="lg"><i style="border-color:#fff; border-top-width:3px"></i>cursor line</span>
+          </div>
+          <svg id="pv" viewBox="0 0 100 60" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Toolpath preview"></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------------------------------------------------------------- sample file
+const ORIGINAL = `%
+(fixture-labels)
+(Fusion 360 - grblHAL post)
+(T1  D=0.25 CR=0 - ZMIN=-0.125 - flat end mill)
+(T2  D=0.125 TAPER=60deg - ZMIN=-0.02 - chamfer mill)
+G90 G94
+G17
+G20
+G28 G91 Z0
+G90
+
+(2D Contour1)
+T1 M6
+S18000 M3
+G54
+G0 X0.35 Y0.25
+G0 Z0.6
+G0 Z0.2
+G1 Z0.02 F20
+G1 Z-0.0625 F20
+G1 X3.65 F60
+G3 X3.9 Y0.5 I0 J0.25
+G1 Y1.75
+G3 X3.65 Y2 I-0.25 J0
+G1 X0.35
+G3 X0.1 Y1.75 I0 J-0.25
+G1 Y0.5
+G3 X0.35 Y0.25 I0.25 J0
+G1 Z-0.125 F20
+G1 X3.65 F60
+G3 X3.9 Y0.5 I0 J0.25
+G1 Y1.75
+G3 X3.65 Y2 I-0.25 J0
+G1 X0.35
+G3 X0.1 Y1.75 I0 J-0.25
+G1 Y0.5
+G3 X0.35 Y0.25 I0.25 J0
+G0 Z0.6
+
+(Bore1)
+G0 X1.7 Y1.125
+G0 Z0.2
+G1 Z-0.05 F20
+G2 X1.7 Y1.125 I0.3 J0 F45
+G1 Z-0.1 F20
+G2 X1.7 Y1.125 I0.3 J0 F45
+G0 Z0.6
+M5
+G28 G91 Z0
+G90
+
+(2D Chamfer1 - engrave)
+T2 M6
+S20000 M3
+G54
+G0 X0.6 Y1.7
+G0 Z0.2
+G1 Z-0.02 F15
+G1 Y0.55 F40
+G1 X1.1
+G0 Z0.2
+G0 X2.7 Y0.55
+G1 Z-0.02 F15
+G1 Y1.7 F40
+G1 X3.05
+G2 X3.05 Y1.15 I0 J-0.275
+G1 X2.7
+G0 Z0.2
+G0 X3.05 Y1.15
+G1 Z-0.02 F15
+G2 X3.05 Y0.55 I0 J-0.3 F40
+G1 X2.7
+G0 Z0.6
+M5
+G28 G91 Z0
+G90
+G0 X0 Y0
+M30
+%`;
+// what the user has "already done" so the mockup opens mid-edit
+let CURRENT = ORIGINAL
+  .replace('S18000 M3', 'S16000 M3')
+  .replace('G1 X3.65 F60\nG3 X3.9 Y0.5 I0 J0.25\nG1 Y1.75\nG3 X3.65 Y2 I-0.25 J0\nG1 X0.35\nG3 X0.1 Y1.75 I0 J-0.25\nG1 Y0.5\nG3 X0.35 Y0.25 I0.25 J0\nG1 Z-0.125',
+           'G1 X3.65 F48\nG3 X3.9 Y0.5 I0 J0.25\nG1 Y1.75\nG3 X3.65 Y2 I-0.25 J0\nG1 X0.35\nG3 X0.1 Y1.75 I0 J-0.25\nG1 Y0.5\nG3 X0.35 Y0.25 I0.25 J0\nG1 Z-0.125')
+  .replace('S20000 M3\nG54', 'S20000 M3\nG4 P3000\nG54');
+let saved = ORIGINAL;           // what's on disk
+
+// ---------------------------------------------------------------- mini database
+const DB = {
+  G0: ['Rapid move', 'Moves at full speed to the position. Never used for cutting.'],
+  G1: ['Straight cut (feed move)', 'Moves in a straight line at the feed rate F.'],
+  G2: ['Clockwise arc', 'Cuts an arc clockwise. I and J give the arc centre, measured from the start point.'],
+  G3: ['Counter-clockwise arc', 'Cuts an arc counter-clockwise. I and J give the arc centre, measured from the start point.'],
+  G4: ['Dwell (wait)', 'Waits P seconds before the next line. On grblHAL and Grbl, P is seconds, not milliseconds.'],
+  G17: ['XY plane', 'Arcs are drawn in the XY plane (the usual one).'],
+  G20: ['Inches', 'Numbers from here on are inches.'],
+  G21: ['Millimetres', 'Numbers from here on are millimetres.'],
+  G28: ['Go to home position', 'Moves to the stored G28 position, through any axis named on the line.'],
+  'G38.2': ['Probe toward the work', 'Moves until the probe touches, and stops with an alarm if it never does.'],
+  G41: ['Cutter compensation left', 'Not supported by grblHAL, Grbl 1.1 or FluidNC.'],
+  G53: ['Machine coordinates (this line only)', 'Moves in machine coordinates, ignoring work offsets. Good for a safe lift.'],
+  G54: ['Work offset 1', 'Uses the first work zero (the one you set with "Zero").'],
+  G90: ['Absolute positions', 'X, Y and Z are positions from work zero.'],
+  G91: ['Relative moves', 'X, Y and Z are distances from where the tool is now.'],
+  G94: ['Feed per minute', 'F is a speed: inches or mm per minute.'],
+  M0: ['Pause', 'Stops until you press Resume (cycle start).'],
+  M3: ['Spindle on, clockwise', 'Starts the spindle at the speed S.'],
+  M5: ['Spindle off', 'Stops the spindle.'],
+  M6: ['Tool change', 'Asks for tool T. ncSender handles it with your tool-change settings.'],
+  M30: ['End of program', 'Ends the job and rewinds.'],
+};
+const AC_LIST = Object.keys(DB).map(k => ({ code: k, name: DB[k][0] }));
+
+// ---------------------------------------------------------------- helpers
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const ta = $('ta'), hl = $('hl'), gut = $('gut');
+const LH = 22;
+let charW = 8.4;
+(function measure() { const s = document.createElement('span'); s.style.cssText = 'font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;position:absolute;visibility:hidden;white-space:pre';
+  s.textContent = 'X'.repeat(50); document.body.appendChild(s); charW = s.getBoundingClientRect().width / 50; s.remove(); })();
+
+const TOK = /(\([^)]*\)?|;.*$|%|[A-Za-z]\s*[+-]?(?:\d+\.?\d*|\.\d+)?|\s+|.)/g;
+function words(line) {
+  const out = []; let m; TOK.lastIndex = 0;
+  while ((m = TOK.exec(line))) { if (!m[0]) break; out.push({ t: m[0], i: m.index }); }
+  return out;
+}
+function codeKey(t) {
+  const m = /^([A-Za-z])\s*([+-]?(?:\d+\.?\d*|\.\d+))?$/.exec(t); if (!m) return null;
+  const L = m[1].toUpperCase(); const v = m[2] !== undefined ? parseFloat(m[2]) : NaN;
+  return { L, v, key: (L === 'G' || L === 'M') && !isNaN(v) ? L + (String(v)) : null };
+}
+function cls(t) {
+  if (t[0] === '(' || t[0] === ';') return 'c-cmt';
+  if (t === '%') return 'c-pct';
+  const k = codeKey(t); if (!k) return '';
+  if (k.L === 'G') return k.v === 0 ? 'c-g0' : (k.v >= 1 && k.v <= 3) ? 'c-g1' : 'c-g';
+  return { M: 'c-m', X: 'c-x', Y: 'c-y', Z: 'c-z', F: 'c-f', S: 'c-s', T: 'c-t', I: 'c-ij', J: 'c-ij', K: 'c-ij', P: 'c-p', N: 'c-n', R: 'c-ij' }[k.L] || '';
+}
+function hlLine(line, marks, squig) {
+  // marks: [[start,end,now]] for find; squig: {start,end,sev}
+  let html = '';
+  for (const w of words(line)) {
+    let piece = esc(w.t); const c = cls(w.t);
+    if (marks && marks.length) {
+      // split the word by any marks that overlap it
+      let s = '', pos = w.i, end = w.i + w.t.length;
+      for (const [a, b, now] of marks) {
+        if (b <= pos || a >= end) continue;
+        const A = Math.max(a, pos), B = Math.min(b, end);
+        s += esc(line.slice(pos, A)) + `<mark${now ? ' class="now"' : ''}>` + esc(line.slice(A, B)) + '</mark>'; pos = B;
+      }
+      s += esc(line.slice(pos, end)); piece = s;
+    }
+    let k = c;
+    if (squig && w.i >= squig.start && w.i < squig.end && /\S/.test(w.t)) k += ' sq ' + squig.sev;
+    html += k ? `<span class="${k}">${piece}</span>` : piece;
+  }
+  return html;
+}
+
+// ---------------------------------------------------------------- modal state
+function modalAt(lines, idx) {
+  const st = { units: 'G20', dist: 'G90', wcs: 'G54', motion: null, feed: null, feedLine: null, tool: null, rpm: null, motionLine: null, plane: 'G17' };
+  for (let i = 0; i <= idx && i < lines.length; i++) {
+    for (const w of words(lines[i])) {
+      const k = codeKey(w.t); if (!k) continue;
+      if (k.key === 'G20' || k.key === 'G21') st.units = k.key;
+      else if (k.key === 'G90' || k.key === 'G91') st.dist = k.key;
+      else if (/^G5[4-9]/.test(k.key || '')) st.wcs = k.key;
+      else if (['G0', 'G1', 'G2', 'G3'].includes(k.key)) { st.motion = k.key; st.motionLine = i; }
+      else if (k.L === 'F') { st.feed = k.v; st.feedLine = i; }
+      else if (k.L === 'T') st.tool = k.v;
+      else if (k.L === 'S') st.rpm = k.v;
+    }
+  }
+  return st;
+}
+
+// ---------------------------------------------------------------- problems
+function findProblems(lines) {
+  const out = []; let feedSeen = false; let units = null; let lastNonEmpty = '';
+  lines.forEach((line, i) => {
+    const ws = words(line).map(w => ({ ...w, k: codeKey(w.t) })).filter(w => w.k);
+    const motions = ws.filter(w => ['G0', 'G1', 'G2', 'G3'].includes(w.k.key));
+    const has = key => ws.find(w => w.k.key === key);
+    if (has('G20') || has('G21')) units = true;
+    if (ws.some(w => w.k.L === 'F')) feedSeen = true;
+    if (motions.length > 1) out.push({ line: i, sev: 'err', w: 'Two move types on one line', d: `${motions.map(m => m.t).join(' and ')} can't both apply. The controller will stop with an error.`, at: motions[1].i });
+    const feedMove = motions.find(m => m.k.key !== 'G0');
+    if (feedMove && !feedSeen) out.push({ line: i, sev: 'err', w: 'Cutting move with no feed rate', d: 'No F has been set yet, so grblHAL will refuse this line. Add a feed such as F40.', at: feedMove.i });
+    const g4 = has('G4'), p = ws.find(w => w.k.L === 'P');
+    if (g4 && p && p.k.v >= 60) out.push({ line: i, sev: 'warn', w: `Wait of ${p.k.v} seconds`, d: `On grblHAL, P is seconds: ${p.t.trim()} waits ${Math.round(p.k.v / 60)} minutes. If you meant milliseconds, use P${p.k.v / 1000}.`, at: p.i, fix: { label: `Change to P${p.k.v / 1000}`, from: p.t, to: 'P' + (p.k.v / 1000) } });
+    const z = ws.find(w => w.k.L === 'Z');
+    if (motions.length === 1 && motions[0].k.key === 'G0' && z && z.k.v < 0 && !has('G53') && !has('G91') && !has('G28'))
+      out.push({ line: i, sev: 'warn', w: 'Rapid move below zero', d: `G0 to ${z.t} plunges into the work at full speed. Use G1 with a feed for moves below the surface.`, at: z.i });
+    if (has('G41') || has('G42')) out.push({ line: i, sev: 'err', w: 'Not supported on grblHAL', d: 'Cutter compensation (G41/G42) is not available. Post the file with compensation "in computer".', at: (has('G41') || has('G42')).i });
+    if (line.trim()) lastNonEmpty = line.trim();
+  });
+  if (!/^(M30|M2|%)/i.test(lastNonEmpty)) out.push({ line: lines.length - 1, sev: 'info', w: 'No end-of-program line', d: 'The file doesn\'t end with M30 or M2, so the spindle may keep running after the last move.', at: 0 });
+  if (!units) out.push({ line: 0, sev: 'warn', w: 'No units set', d: 'Neither G20 (inches) nor G21 (mm) appears. The machine will use whatever it was last set to.', at: 0 });
+  return out;
+}
+
+// ---------------------------------------------------------------- diff
+function diff(a, b) {
+  const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ops = []; let i = 0, j = 0;
+  while (i < n && j < m) { if (a[i] === b[j]) { ops.push({ t: '=', a: i++, b: j++ }); } else if (L[i + 1][j] >= L[i][j + 1]) ops.push({ t: '-', a: i++, b: j }); else ops.push({ t: '+', a: i, b: j++ }); }
+  while (i < n) ops.push({ t: '-', a: i++, b: j }); while (j < m) ops.push({ t: '+', a: i, b: j++ });
+  const hunks = []; let h = null;
+  for (const o of ops) { if (o.t === '=') { h = null; continue; } if (!h) { h = { a0: o.a, b0: o.b, del: [], add: [] }; hunks.push(h); } (o.t === '-' ? h.del : h.add).push(o.t === '-' ? a[o.a] : b[o.b]); }
+  return hunks;
+}
+
+// ---------------------------------------------------------------- toolpath
+function toolpath(lines) {
+  let x = 0, y = 0, z = 1, abs = true, mo = 'G0'; const segs = [];
+  lines.forEach((line, i) => {
+    const ws = words(line).map(w => codeKey(w.t)).filter(Boolean); let nx = null, ny = null, I = 0, J = 0, skip = false;
+    for (const k of ws) {
+      if (k.key === 'G90') abs = true; else if (k.key === 'G91') abs = false;
+      else if (k.key === 'G53' || k.key === 'G28') skip = true;
+      else if (['G0', 'G1', 'G2', 'G3'].includes(k.key)) mo = k.key;
+      else if (k.L === 'X') nx = k.v; else if (k.L === 'Y') ny = k.v; else if (k.L === 'Z') z = abs ? k.v : z + k.v;
+      else if (k.L === 'I') I = k.v; else if (k.L === 'J') J = k.v;
+    }
+    if (skip || (nx === null && ny === null)) return;
+    const tx = nx === null ? x : abs ? nx : x + nx, ty = ny === null ? y : abs ? ny : y + ny;
+    if (mo === 'G2' || mo === 'G3') {
+      const cx = x + I, cy = y + J, r = Math.hypot(x - cx, y - cy);
+      let a0 = Math.atan2(y - cy, x - cx), a1 = Math.atan2(ty - cy, tx - cx);
+      if (mo === 'G2') { if (a1 >= a0 - 1e-9) a1 -= 2 * Math.PI; } else { if (a1 <= a0 + 1e-9) a1 += 2 * Math.PI; }
+      const n = 28; let px = x, py = y;
+      for (let s = 1; s <= n; s++) { const a = a0 + (a1 - a0) * s / n; const qx = cx + r * Math.cos(a), qy = cy + r * Math.sin(a); segs.push({ x1: px, y1: py, x2: qx, y2: qy, rapid: false, line: i, cut: z <= 0 }); px = qx; py = qy; }
+    } else segs.push({ x1: x, y1: y, x2: tx, y2: ty, rapid: mo === 'G0', line: i, cut: z <= 0 });
+    x = tx; y = ty;
+  });
+  return segs;
+}
+
+// ---------------------------------------------------------------- state
+let hist = [], fut = [], lastPush = 0;
+let find = { q: '', cs: false, word: false, re: false, sel: false, matches: [], cur: -1, selRange: null };
+let ptab = 'def', ac = { open: false, items: [], idx: 0, start: 0 };
+let jobIsEdited = false;
+ta.value = CURRENT;
+
+function pushHist() { hist.push({ v: ta.value, s: ta.selectionStart, e: ta.selectionEnd }); if (hist.length > 200) hist.shift(); fut = []; }
+function setText(v, selS, selE) { pushHist(); ta.value = v; if (selS !== undefined) ta.setSelectionRange(selS, selE ?? selS); render(); }
+function lineOf(pos) { return ta.value.slice(0, pos).split('\n').length - 1; }
+function lineStart(lines, i) { let p = 0; for (let k = 0; k < i; k++) p += lines[k].length + 1; return p; }
+function selLines() { const a = lineOf(ta.selectionStart); let b = lineOf(ta.selectionEnd); if (b > a && ta.value[ta.selectionEnd - 1] === '\n') b--; return [a, b]; }
+function goLine(i, col0, col1) {
+  const lines = ta.value.split('\n'); const p = lineStart(lines, i);
+  ta.focus(); ta.setSelectionRange(p + (col0 || 0), p + (col1 ?? col0 ?? 0));
+  const want = i * LH - ta.clientHeight / 2 + LH; ta.scrollTop = Math.max(0, want); render();
+}
+
+// ---------------------------------------------------------------- find
+function buildRe() {
+  if (!find.q) return null;
+  let src = find.re ? find.q : find.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (find.word) src = '(?<![A-Za-z0-9.])' + src + '(?![0-9.])';
+  try { return new RegExp(src, find.cs ? 'g' : 'gi'); } catch (e) { return null; }
+}
+function computeMatches(lines) {
+  find.matches = []; const re = buildRe(); if (!re) return;
+  const [s0, s1] = find.selRange || [0, lines.length - 1];
+  lines.forEach((line, i) => { if (find.sel && (i < s0 || i > s1)) return; re.lastIndex = 0; let m; while ((m = re.exec(line))) { if (!m[0].length) { re.lastIndex++; continue; } find.matches.push({ line: i, a: m.index, b: m.index + m[0].length }); } });
+  if (find.cur >= find.matches.length) find.cur = find.matches.length - 1;
+}
+function stepMatch(d) {
+  if (!find.matches.length) return; find.cur = (find.cur + d + find.matches.length) % find.matches.length;
+  const m = find.matches[find.cur]; goLine(m.line, m.a, m.b); $('fq').focus();
+}
+function replaceOne() {
+  if (find.cur < 0 || !find.matches[find.cur]) { stepMatch(1); return; }
+  const m = find.matches[find.cur], lines = ta.value.split('\n'), re = buildRe(); re.lastIndex = 0;
+  const seg = lines[m.line].slice(m.a, m.b); const rep = seg.replace(new RegExp(re.source, re.flags.replace('g', '')), $('fr').value);
+  lines[m.line] = lines[m.line].slice(0, m.a) + rep + lines[m.line].slice(m.b);
+  setText(lines.join('\n')); computeMatches(ta.value.split('\n')); if (find.matches.length) { find.cur = Math.min(find.cur, find.matches.length - 1); const n = find.matches[find.cur]; goLine(n.line, n.a, n.b); }
+  toast(`Replaced 1 on line ${m.line + 1}`);
+}
+function replaceAll() {
+  const re = buildRe(); if (!re) return; const lines = ta.value.split('\n'); const [s0, s1] = find.selRange || [0, lines.length - 1]; let n = 0;
+  const out = lines.map((l, i) => { if (find.sel && (i < s0 || i > s1)) return l; return l.replace(re, (...a) => { n++; return a[0].replace(new RegExp(re.source, re.flags.replace('g', '')), $('fr').value); }); });
+  if (!n) return; setText(out.join('\n')); toast(`Replaced ${n} on ${new Set(find.matches.map(m => m.line)).size} lines. Ctrl+Z undoes all of them.`);
+}
+function openFind(focusReplace) {
+  $('findRow').hidden = false; $('bFind').classList.add('on');
+  const s = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+  if (s && !s.includes('\n')) { $('fq').value = s; find.q = s; }
+  render(); (focusReplace ? $('fr') : $('fq')).focus(); (focusReplace ? $('fr') : $('fq')).select();
+}
+
+// ---------------------------------------------------------------- tools
+const TOOLS = {
+  feed: { label: 'Scale feed rates (F) to', unit: '%', def: '80', fn: (l, v) => l.replace(/F\s*([+-]?(?:\d+\.?\d*|\.\d+))/gi, (m, n) => 'F' + fmt(parseFloat(n) * v / 100)) },
+  spindle: { label: 'Set spindle speed (S) to', unit: 'RPM', def: '16000', fn: (l, v) => l.replace(/S\s*(\d+\.?\d*)/gi, 'S' + v) },
+  zshift: { label: 'Move cutting depths (Z below 0) by', unit: 'in (− = deeper)', def: '-0.01', fn: (l, v) => l.replace(/Z\s*([+-]?(?:\d+\.?\d*|\.\d+))/gi, (m, n) => { const z = parseFloat(n); return z < 0 ? 'Z' + fmt(z + v) : m; }) },
+  round: { label: 'Round numbers to', unit: 'decimals', def: '3', fn: (l, v) => l.startsWith('(') ? l : l.replace(/([XYZIJKFR])\s*([+-]?(?:\d+\.\d+))/gi, (m, L, n) => L + fmt(parseFloat(parseFloat(n).toFixed(v)))) },
+};
+function fmt(n) { return String(+n.toFixed(4)); }
+let activeTool = null;
+function openTool(k) {
+  closeMenus();
+  if (k === 'comment') return toggleComment();
+  if (k === 'strip') return mapLines(l => l.replace(/\([^)]*\)/g, '').replace(/;.*$/, '').replace(/\s+$/, ''), 'Removed comments', true);
+  if (k === 'nums') return mapLines(l => l.replace(/^\s*N\d+\s*/i, ''), 'Removed line numbers');
+  if (k === 'blank') { const before = ta.value.split('\n'); const after = before.filter(l => l.trim()); setText(after.join('\n')); return toast(`Removed ${before.length - after.length} blank lines`); }
+  if (k === 'dup') return dupLine();
+  activeTool = k; const t = TOOLS[k];
+  $('toolRow').hidden = false; $('tLabel').textContent = t.label; $('tUnit').textContent = t.unit; $('tVal').value = t.def;
+  $('tScope').value = ta.selectionStart !== ta.selectionEnd ? 'sel' : 'all'; previewTool(); $('tVal').focus(); $('tVal').select();
+}
+function toolRange() { const lines = ta.value.split('\n'); return $('tScope').value === 'sel' ? selLines() : [0, lines.length - 1]; }
+function previewTool() {
+  if (!activeTool) return; const v = parseFloat($('tVal').value); if (isNaN(v)) { $('tPreview').textContent = 'Enter a number'; return; }
+  const lines = ta.value.split('\n'), [a, b] = toolRange(); let n = 0, ex = '';
+  for (let i = a; i <= b; i++) { const nl = TOOLS[activeTool].fn(lines[i], v); if (nl !== lines[i]) { n++; if (!ex) ex = `e.g. line ${i + 1}: ${lines[i].trim()}  →  ${nl.trim()}`; } }
+  $('tPreview').textContent = n ? `${n} lines change · ${ex}` : 'Nothing to change in that range';
+}
+function applyTool() {
+  const v = parseFloat($('tVal').value); if (isNaN(v)) return; const lines = ta.value.split('\n'), [a, b] = toolRange(); let n = 0;
+  for (let i = a; i <= b; i++) { const nl = TOOLS[activeTool].fn(lines[i], v); if (nl !== lines[i]) { lines[i] = nl; n++; } }
+  setText(lines.join('\n')); closeTool(); toast(`Changed ${n} lines. Ctrl+Z to undo.`);
+}
+function closeTool() { $('toolRow').hidden = true; activeTool = null; }
+function mapLines(fn, msg, wholeIfNoSel) {
+  const lines = ta.value.split('\n'); const [a, b] = ta.selectionStart === ta.selectionEnd && wholeIfNoSel ? [0, lines.length - 1] : selLines(); let n = 0;
+  for (let i = a; i <= b; i++) { const nl = fn(lines[i]); if (nl !== lines[i]) { lines[i] = nl; n++; } }
+  setText(lines.join('\n')); toast(`${msg}: ${n} lines`);
+}
+function toggleComment() {
+  const lines = ta.value.split('\n'); const [a, b] = selLines(); const all = lines.slice(a, b + 1).every(l => !l.trim() || /^\s*\(.*\)\s*$/.test(l));
+  for (let i = a; i <= b; i++) { if (!lines[i].trim()) continue; lines[i] = all ? lines[i].replace(/^(\s*)\((.*)\)\s*$/, '$1$2') : '(' + lines[i].replace(/[()]/g, '') + ')'; }
+  const s = lineStart(lines, a), e = lineStart(lines, b) + lines[b].length; setText(lines.join('\n'), s, e);
+}
+function dupLine() { const lines = ta.value.split('\n'), i = lineOf(ta.selectionStart); lines.splice(i + 1, 0, lines[i]); setText(lines.join('\n'), lineStart(lines, i + 1)); }
+function moveLine(d) {
+  const lines = ta.value.split('\n'), [a, b] = selLines(); if (a + d < 0 || b + d >= lines.length) return;
+  const blk = lines.splice(a, b - a + 1); lines.splice(a + d, 0, ...blk); const s = lineStart(lines, a + d); setText(lines.join('\n'), s, lineStart(lines, b + d) + lines[b + d].length);
+}
+const SNIPS = {
+  pause: '(MSG, Check the clamps, then press Resume)\nM0',
+  retract: 'G53 G0 Z-0.25',
+  dwell: 'G4 P3',
+  tool: 'M5\nG53 G0 Z-0.25\n(MSG, Next tool: T3)\nT3 M6\nS18000 M3\nG4 P3',
+  probe: 'G91\nG38.2 Z-1 F5\nG0 Z0.05\nG38.2 Z-0.1 F1\nG10 L20 P1 Z0.5\nG0 Z0.25\nG90',
+  note: '(MSG, Flip the board over now)',
+};
+function insertSnip(k) {
+  closeMenus(); const lines = ta.value.split('\n'), i = lineOf(ta.selectionStart); const add = SNIPS[k].split('\n');
+  lines.splice(i + 1, 0, ...add); const s = lineStart(lines, i + 1); setText(lines.join('\n'), s, lineStart(lines, i + add.length) + lines[i + add.length].length);
+  toast(`Inserted ${add.length} line${add.length > 1 ? 's' : ''} after line ${i + 1}`);
+}
+
+// ---------------------------------------------------------------- autocomplete
+function updateAC() {
+  const pos = ta.selectionStart; if (pos !== ta.selectionEnd) return closeAC();
+  const before = ta.value.slice(0, pos), ls = before.lastIndexOf('\n') + 1, lineTxt = before.slice(ls);
+  const m = /(^|\s)([GgMm]\d*\.?\d*)$/.exec(lineTxt); if (!m || lineTxt.includes('(')) return closeAC();
+  const pre = m[2].toUpperCase(); const items = AC_LIST.filter(x => x.code.startsWith(pre) && x.code !== pre).slice(0, 8);
+  if (!items.length) return closeAC();
+  const col = lineTxt.length - m[2].length, line = before.split('\n').length - 1;
+  ac = { open: true, items, idx: 0, start: ls + col };
+  const el = $('ac'); el.style.left = (14 + col * charW - ta.scrollLeft) + 'px'; const below = 8 + (line + 1) * LH - ta.scrollTop + 2; const h = Math.min(items.length, 8) * 31 + 10;
+  el.style.top = (below + h > ta.clientHeight ? below - LH - h - 4 : below) + 'px';
+  drawAC(); el.classList.add('open');
+}
+function drawAC() { $('ac').innerHTML = ac.items.map((x, i) => `<div class="${i === ac.idx ? 'on' : ''}" data-i="${i}"><b>${x.code}</b><span>${esc(x.name)}</span></div>`).join(''); }
+function closeAC() { ac.open = false; $('ac').classList.remove('open'); }
+function acceptAC(i) {
+  const it = ac.items[i ?? ac.idx]; const v = ta.value, pos = ta.selectionStart;
+  setText(v.slice(0, ac.start) + it.code + ' ' + v.slice(pos), ac.start + it.code.length + 1); closeAC(); ta.focus();
+}
+$('ac').addEventListener('mousedown', e => { const d = e.target.closest('[data-i]'); if (d) { e.preventDefault(); acceptAC(+d.dataset.i); } });
+
+// ---------------------------------------------------------------- render
+function render() {
+  const lines = ta.value.split('\n');
+  const cur = lineOf(ta.selectionStart); const [s0, s1] = selLines(); const hasSel = ta.selectionStart !== ta.selectionEnd;
+  if (!$('findRow').hidden) { find.q = $('fq').value; computeMatches(lines); } else find.matches = [];
+  const probs = findProblems(lines); const pbByLine = {}; probs.forEach(p => { if (!pbByLine[p.line] || p.sev === 'err') pbByLine[p.line] = p; });
+  const hunks = diff(saved.split('\n'), lines); const mark = {};
+  hunks.forEach(h => { if (h.add.length) { for (let k = 0; k < h.add.length; k++) mark[h.b0 + k] = h.del.length ? 'mod' : 'add'; } else mark[Math.max(0, h.b0 - 1)] = 'del'; });
+  const changedLines = hunks.reduce((n, h) => n + Math.max(h.add.length, h.del.length), 0);
+
+  // code layer
+  const mByLine = {}; find.matches.forEach((m, i) => (mByLine[m.line] ||= []).push([m.a, m.b, i === find.cur]));
+  hl.innerHTML = lines.map((l, i) => {
+    const p = pbByLine[i]; const sq = p && p.sev !== 'info' ? { start: p.at, end: p.at + 1, sev: p.sev } : null;
+    const c = (i === cur && !hasSel ? ' cur' : '') + (hasSel && i >= s0 && i <= s1 ? ' sel' : '');
+    return `<div class="l${c}">${hlLine(l, mByLine[i], sq) || ' '}</div>`;
+  }).join('');
+  gut.innerHTML = lines.map((l, i) => { const p = pbByLine[i];
+    return `<div class="g${i === cur ? ' cur' : ''}${mark[i] ? ' ' + mark[i] : ''}"><span class="pb ${p ? p.sev : ''}">${p ? (p.sev === 'err' ? '●' : p.sev === 'warn' ? '▲' : 'i') : ''}</span><span class="num">${i + 1}</span><span class="chg"></span></div>`; }).join('');
+  syncScroll();
+
+  // toolbar state
+  const d = $('dirty'); d.textContent = changedLines ? `${changedLines} line${changedLines > 1 ? 's' : ''} changed, not saved` : 'Saved'; d.classList.toggle('clean', !changedLines);
+  $('bUndo').disabled = !hist.length; $('bRedo').disabled = !fut.length; $('bSave').disabled = !changedLines;
+  $('jobBadge').hidden = !jobIsEdited;
+  $('fc').textContent = !find.q ? 'no results' : find.matches.length ? `${find.cur >= 0 ? find.cur + 1 : '–'} of ${find.matches.length}` : 'no results';
+  const ne = probs.filter(p => p.sev !== 'info').length; $('nProb').textContent = probs.length; $('nProb').classList.toggle('z', !ne);
+  $('nChg').textContent = hunks.length; $('nChg').classList.toggle('z', true);
+
+  // status bar
+  const st = modalAt(lines, cur); const col = ta.selectionStart - lineStart(lines, cur) + 1;
+  const ec = probs.filter(p => p.sev === 'err').length, wc = probs.filter(p => p.sev === 'warn').length;
+  $('status').innerHTML = `<span>Line <b>${cur + 1}</b>, col <b>${col}</b>${hasSel ? (s1 > s0 ? ` · <b>${s1 - s0 + 1}</b> lines selected` : ` · <b>${ta.selectionEnd - ta.selectionStart}</b> characters selected`) : ''}</span>
+    <span>${st.units === 'G20' ? 'inches' : 'mm'} · ${st.dist === 'G90' ? 'absolute' : 'relative'} · ${st.wcs}${st.tool != null ? ' · T' + st.tool : ''}${st.feed != null ? ' · F' + st.feed : ''}${st.rpm != null ? ' · S' + st.rpm : ''}</span>
+    <span class="sp"></span><span class="pbs"><span style="color:var(--err)">● ${ec}</span><span style="color:var(--warn)">▲ ${wc}</span></span>
+    <span>${lines.length} lines · about 6 min</span>`;
+
+  renderPanel(lines, cur, s0, s1, hasSel, probs, hunks);
+  renderPreview(lines, s0, s1);
+}
+function syncScroll() { hl.style.transform = `translate(${-ta.scrollLeft}px, ${-ta.scrollTop}px)`; gut.style.transform = `translateY(${-ta.scrollTop}px)`; }
+
+// ---------------------------------------------------------------- panels
+function explainWord(w, k, st, line) {
+  const u = st.units === 'G20' ? 'in' : 'mm'; const where = st.dist === 'G90' ? `position from work zero (${st.wcs})` : 'distance from here';
+  if (w.t[0] === '(') { const msg = /^\(MSG,/i.test(w.t); return [msg ? 'Message for the operator' : 'Comment', msg ? 'ncSender shows this text in a pop-up when the line runs.' : 'Ignored by the machine. Fusion writes operation and tool names here.']; }
+  if (!k) return null;
+  if (k.key && DB[k.key]) return DB[k.key];
+  if (isNaN(k.v)) return [`${k.L} needs a number`, k.L === 'G' || k.L === 'M' ? `Keep typing, e.g. ${k.L}1. The list under the cursor shows the codes.` : `e.g. ${k.L}1.5`];
+  const isArc = st.motion === 'G2' || st.motion === 'G3';
+  switch (k.L) {
+    case 'X': case 'Y': case 'Z': return [`${k.L} = ${k.v} ${u}`, `Target ${where}.`];
+    case 'F': return [`Feed rate = ${k.v} ${u}/min`, `Cutting speed for this and later lines.${saved.split('\n')[line] && saved.split('\n')[line] !== ta.value.split('\n')[line] ? '' : ''}`];
+    case 'S': return [`Spindle speed = ${k.v} RPM`, 'Takes effect with M3 / M4, or right away if the spindle is on.'];
+    case 'T': return [`Tool ${k.v}`, 'Picks the tool. M6 on the same line does the change.'];
+    case 'I': case 'J': return [`Arc centre ${k.L === 'I' ? 'X' : 'Y'} offset = ${k.v} ${u}`, 'Measured from the arc\'s start point.'];
+    case 'P': return /G4/i.test(line) ? [`Wait ${k.v} seconds`, k.v >= 60 ? `That's ${Math.round(k.v / 60)} minutes. grblHAL reads P in seconds.` : 'grblHAL reads P in seconds.'] : [`P = ${k.v}`, 'Number used by the code on this line.'];
+    case 'N': return [`Line number ${k.v}`, 'A label only. The machine ignores it.'];
+  }
+  return [`${k.L}${isNaN(k.v) ? '' : k.v}`, 'Not explained in this mockup.'];
+}
+function defCard(lines, i) {
+  const line = lines[i]; const st = modalAt(lines, i); const prev = modalAt(lines, i - 1);
+  const ws = words(line).filter(w => /\S/.test(w.t)); const hasMotion = ws.some(w => ['G0', 'G1', 'G2', 'G3'].includes(codeKey(w.t)?.key));
+  const hasAxis = ws.some(w => /^[XYZ]/i.test(w.t)), hasF = ws.some(w => /^F/i.test(w.t));
+  const bd = [`<span class="bd">${st.units === 'G20' ? 'in · G20' : 'mm · G21'}</span>`, `<span class="bd">${st.dist === 'G90' ? 'absolute · G90' : 'relative · G91'}</span>`, `<span class="bd">${st.wcs} work coords</span>`];
+  if (st.tool != null) bd.push(`<span class="bd">T${st.tool}</span>`);
+  if (hasAxis && !hasMotion && prev.motion) bd.push(`<span class="bd carry">${prev.motion} carried over</span>`);
+  if (hasAxis && !hasF && prev.feed != null && st.motion !== 'G0') bd.push(`<span class="bd">F${prev.feed} from line ${prev.feedLine + 1}</span>`);
+  const rows = ws.map(w => { const k = codeKey(w.t); const e = explainWord(w, k, st, line); if (!e) return '';
+    return `<div class="wd"><code class="${cls(w.t)}">${esc(w.t.length > 14 ? w.t.slice(0, 13) + '…' : w.t)}</code><div class="t">${esc(e[0])}<small>${esc(e[1])}</small></div></div>`; }).join('');
+  const was = saved.split('\n'); const changed = was.indexOf(line) === -1 && line.trim();
+  return `<div class="card"><div class="card-h"><span class="ln">${i + 1}</span><span>${hlLine(line)}</span>${changed ? '<span class="bd carry" style="margin-left:auto">edited</span>' : ''}</div>
+    <div class="badges">${bd.join('')}</div>${rows || '<div class="wd"><code></code><div class="t"><small>Blank line</small></div></div>'}</div>`;
+}
+function renderPanel(lines, cur, s0, s1, hasSel, probs, hunks) {
+  document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('on', b.dataset.p === ptab));
+  const pb = $('pbody'); let h = '';
+  if (ptab === 'def') {
+    const a = hasSel ? s0 : cur, b = hasSel ? Math.min(s1, s0 + 5) : cur;
+    h = `<div class="hint">Follows the cursor. Select lines to explain several (up to 6). Same explanations as the G-code tab.</div>`;
+    for (let i = a; i <= b; i++) h += defCard(lines, i);
+  } else if (ptab === 'prob') {
+    h = probs.length ? `<div class="hint">Checked as you type, for grblHAL. Click one to jump to it.</div>` + probs.map((p, i) => `<div class="prob" data-line="${p.line}" data-at="${p.at}">
+      <span class="pb ${p.sev}">${p.sev === 'err' ? '●' : p.sev === 'warn' ? '▲' : 'i'}</span>
+      <div><div class="w">${esc(p.w)} <span style="color:var(--text2);font-weight:400">· line ${p.line + 1}</span></div><div class="d">${esc(p.d)}</div>
+      ${p.fix ? `<button class="fix" data-fix="${i}">${esc(p.fix.label)}</button>` : ''}</div></div>`).join('') : '<div class="hint">No problems found.</div>';
+    pb._probs = probs;
+  } else if (ptab === 'out') {
+    h = '<div class="hint">Tools and operations, read from the file\'s comments and tool changes. Click to jump.</div>';
+    let tool = null;
+    lines.forEach((l, i) => {
+      const tm = /\bT(\d+)\s*M0?6\b/i.exec(l);
+      if (tm) { const st = modalAt(lines, Math.min(i + 3, lines.length - 1)); const desc = (lines.find(x => new RegExp('^\\(T' + tm[1] + '\\s').test(x)) || '').replace(/^\(T\d+\s*|\)$/g, '').split(' - ').pop();
+        h += `<div class="ol tool" data-line="${i}"><span class="ln">${i + 1}</span><b>T${tm[1]}</b> ${esc(desc)}<span class="meta">S${st.rpm ?? '?'}</span></div>`; tool = tm[1]; return; }
+      const om = /^\(([^)]+)\)\s*$/.exec(l.trim());
+      if (om && i > 0 && !lines[i - 1].trim() && !/^T\d/.test(om[1])) {
+        let zmin = Infinity, fmax = 0; for (let k = i + 1; k < lines.length && !(lines[k].trim() === '' && k > i + 1); k++) { const z = /Z([+-]?[\d.]+)/i.exec(lines[k]); if (z) zmin = Math.min(zmin, +z[1]); const f = /F([\d.]+)/i.exec(lines[k]); if (f && !/Z/i.test(lines[k])) fmax = Math.max(fmax, +f[1]); }
+        h += `<div class="ol op" data-line="${i}"><span class="ln">${i + 1}</span>${esc(om[1])}<span class="meta">${zmin < Infinity ? 'deepest Z' + zmin : ''}${fmax ? ' · F' + fmax : ''}</span></div>`;
+      }
+    });
+  } else {
+    h = hunks.length ? `<div class="hint">Compared with the file as saved on ncSender. Undo a single change with Revert.</div>` + hunks.map((x, i) => `<div class="hunk"><div class="hunk-h">Line ${x.b0 + 1}${x.add.length > 1 ? '–' + (x.b0 + x.add.length) : ''} · ${x.del.length && x.add.length ? 'changed' : x.add.length ? 'added' : 'removed'}<button data-rev="${i}">Revert</button></div>
+      ${x.del.map(l => `<div class="dl minus"><span class="sgn">−</span>${esc(l)}</div>`).join('')}${x.add.map(l => `<div class="dl plus"><span class="sgn">+</span>${esc(l)}</div>`).join('')}</div>`).join('') : '<div class="hint">No changes since the last save.</div>';
+    pb._hunks = hunks;
+  }
+  pb.innerHTML = h;
+}
+$('pbody').addEventListener('click', e => {
+  const fx = e.target.closest('[data-fix]'); if (fx) { const p = $('pbody')._probs[+fx.dataset.fix]; const lines = ta.value.split('\n'); lines[p.line] = lines[p.line].replace(p.fix.from, p.fix.to); setText(lines.join('\n')); toast(`Line ${p.line + 1}: ${p.fix.label.toLowerCase()}`); return; }
+  const rv = e.target.closest('[data-rev]'); if (rv) { const x = $('pbody')._hunks[+rv.dataset.rev]; const lines = ta.value.split('\n'); lines.splice(x.b0, x.add.length, ...x.del); setText(lines.join('\n')); toast('Reverted'); return; }
+  const j = e.target.closest('[data-line]'); if (j) goLine(+j.dataset.line, +(j.dataset.at || 0));
+});
+document.querySelectorAll('.ptab').forEach(b => b.addEventListener('click', () => { ptab = b.dataset.p; render(); }));
+
+// ---------------------------------------------------------------- preview
+function renderPreview(lines, s0, s1) {
+  const now = toolpath(lines), was = toolpath(saved.split('\n'));
+  const all = now.concat(was); if (!all.length) { $('pv').innerHTML = ''; return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  all.forEach(s => { x0 = Math.min(x0, s.x1, s.x2); x1 = Math.max(x1, s.x1, s.x2); y0 = Math.min(y0, s.y1, s.y2); y1 = Math.max(y1, s.y1, s.y2); });
+  const pad = 0.25, W = x1 - x0 + 2 * pad, H = y1 - y0 + 2 * pad; const sw = W / 260;
+  const P = (x, y) => `${(x - x0 + pad).toFixed(3)},${(y1 - y + pad).toFixed(3)}`;
+  const key = s => `${s.x1.toFixed(3)},${s.y1.toFixed(3)},${s.x2.toFixed(3)},${s.y2.toFixed(3)},${s.rapid}`;
+  const nowKeys = new Set(now.map(key)); const gone = was.filter(s => !nowKeys.has(key(s)));
+  let h = `<rect x="0" y="0" width="${W}" height="${H}" fill="none"/>`;
+  h += `<path d="M${P(x0 - pad / 2, 0)}L${P(x1 + pad / 2, 0)}M${P(0, y0 - pad / 2)}L${P(0, y1 + pad / 2)}" stroke="#333a45" stroke-width="${sw}"/>`;
+  h += gone.map(s => `<line x1="${P(s.x1, s.y1).split(',')[0]}" y1="${P(s.x1, s.y1).split(',')[1]}" x2="${P(s.x2, s.y2).split(',')[0]}" y2="${P(s.x2, s.y2).split(',')[1]}" stroke="#f87171" stroke-width="${sw * 1.6}" stroke-dasharray="${sw * 2} ${sw * 2}"/>`).join('');
+  const path = (arr, attrs) => arr.length ? `<path d="${arr.map(s => `M${P(s.x1, s.y1)}L${P(s.x2, s.y2)}`).join('')}" fill="none" ${attrs}/>` : '';
+  h += path(now.filter(s => s.rapid), `stroke="#8a6d2a" stroke-width="${sw}" stroke-dasharray="${sw * 3} ${sw * 3}"`);
+  h += path(now.filter(s => !s.rapid), `stroke="#10b981" stroke-width="${sw * 1.6}" stroke-linecap="round"`);
+  h += path(now.filter(s => s.line >= s0 && s.line <= s1), `stroke="#fff" stroke-width="${sw * 3.5}" stroke-linecap="round"`);
+  $('pv').setAttribute('viewBox', `0 0 ${W} ${H}`); $('pv').innerHTML = h;
+}
+
+// ---------------------------------------------------------------- modals
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('open'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('open'), 3200); }
+function modal(html) { $('modal').innerHTML = html; $('ov').classList.add('open'); }
+function closeModal() { $('ov').classList.remove('open'); }
+$('ov').addEventListener('mousedown', e => { if (e.target === $('ov')) closeModal(); });
+function hunksHtml(hunks) {
+  return hunks.map(x => `<div class="hunk"><div class="hunk-h">Line ${x.b0 + 1} · ${x.del.length && x.add.length ? 'changed' : x.add.length ? 'added' : 'removed'}</div>${x.del.map(l => `<div class="dl minus"><span class="sgn">−</span>${esc(l)}</div>`).join('')}${x.add.map(l => `<div class="dl plus"><span class="sgn">+</span>${esc(l)}</div>`).join('')}</div>`).join('');
+}
+function probNote() { const p = findProblems(ta.value.split('\n')).filter(p => p.sev !== 'info'); return p.length ? `<div class="prob" style="cursor:default;border-color:#6b5422"><span class="pb warn">▲</span><div><div class="w">${p.length} problem${p.length > 1 ? 's' : ''} still in the file</div><div class="d">${p.map(x => esc(x.w) + ' (line ' + (x.line + 1) + ')').join(' · ')}</div></div></div>` : ''; }
+function reviewSave() {
+  const hunks = diff(saved.split('\n'), ta.value.split('\n')); if (!hunks.length) return toast('Nothing to save');
+  modal(`<h2>Save over fixture-labels.nc?</h2><div class="sub">This replaces the file in ncSender's file list and reloads it as the job. Check what changed:</div>
+    <div class="mb">${probNote()}${hunksHtml(hunks)}</div>
+    <div class="mf"><label class="opt" style="margin:0 auto 0 0"><input type="checkbox" checked> Keep a backup (fixture-labels.bak.nc)</label><button class="btn" data-m="cancel">Cancel</button><button class="btn" data-m="saveas">Save as a new file…</button><button class="btn pri" data-m="save">Save</button></div>`);
+}
+function reviewCommit() {
+  const hunks = diff(saved.split('\n'), ta.value.split('\n'));
+  modal(`<h2>Commit to the job</h2><div class="sub">ncSender will run this edited copy. The file on disk stays as it was, so you can try a change first and save it later. ncSender marks the job as edited.</div>
+    <div class="mb">${probNote()}${hunks.length ? hunksHtml(hunks) : '<div class="hint">No changes from the saved file.</div>'}</div>
+    <div class="mf"><button class="btn" data-m="cancel">Cancel</button><button class="btn pri" data-m="commit">Commit to job</button></div>`);
+}
+function saveAs() {
+  modal(`<h2>Save as</h2><div class="sub">Pick a folder in ncSender's file list and a name.</div><div class="mb">
+    <div class="tree"><button data-f="">▸ Files</button><button class="sub on" data-f="jobs/shop">▾ jobs/shop</button><button class="sub" data-f="jobs/signs">▸ jobs/signs</button><button class="sub" data-f="tests">▸ tests</button></div>
+    <label class="field">File name<input class="in" id="saName" value="fixture-labels-v2.nc"></label>
+    <label class="opt"><input type="checkbox" checked> Load the new file as the job</label></div>
+    <div class="mf"><button class="btn" data-m="cancel">Cancel</button><button class="btn pri" data-m="dosaveas">Save</button></div>`);
+}
+$('modal').addEventListener('click', e => {
+  const f = e.target.closest('[data-f]'); if (f) { $('modal').querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b === f)); return; }
+  const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return;
+  if (m === 'cancel') closeModal();
+  if (m === 'saveas') saveAs();
+  if (m === 'save') { saved = ta.value; jobIsEdited = false; closeModal(); render(); toast('Saved fixture-labels.nc (backup kept) and reloaded it in ncSender'); }
+  if (m === 'commit') { jobIsEdited = true; closeModal(); render(); toast('ncSender now runs your edited copy. The file is unchanged.'); }
+  if (m === 'dosaveas') { const n = $('saName').value; const fo = $('modal').querySelector('[data-f].on')?.dataset.f; saved = ta.value; closeModal(); render(); toast(`Saved ${fo ? fo + '/' : ''}${n} and loaded it`); }
+});
+
+// ---------------------------------------------------------------- touch keys
+const KEYS = ['G', 'M', 'X', 'Y', 'Z', 'F', 'S', 'T', 'I', 'J', 'P', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '-', ' ', '(', ')'];
+$('keys').innerHTML = KEYS.map(k => `<button data-k="${k}">${k === ' ' ? '␣' : k}</button>`).join('') + '<button class="wide" data-k="BS">⌫ Delete</button><button class="wide" data-k="NL">⏎ New line</button>';
+$('keys').addEventListener('mousedown', e => e.preventDefault());
+$('keys').addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k || ta.readOnly) return;
+  const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+  if (k === 'BS') { const s = a === b ? Math.max(0, a - 1) : a; setText(v.slice(0, s) + v.slice(b), s); }
+  else { const ins = k === 'NL' ? '\n' : k; setText(v.slice(0, a) + ins + v.slice(b), a + ins.length); }
+  updateAC(); });
+
+// ---------------------------------------------------------------- events
+ta.addEventListener('beforeinput', () => { const t = Date.now(); if (t - lastPush > 700) pushHist(); lastPush = t; });
+ta.addEventListener('input', () => { render(); updateAC(); });
+ta.addEventListener('scroll', () => { syncScroll(); closeAC(); });
+['click', 'keyup', 'select'].forEach(ev => ta.addEventListener(ev, e => { if (ev === 'keyup' && ['ArrowDown', 'ArrowUp'].includes(e.key) && ac.open) return; render(); }));
+document.addEventListener('selectionchange', () => { if (document.activeElement === ta) render(); });
+function undo() { if (!hist.length) return; fut.push({ v: ta.value, s: ta.selectionStart, e: ta.selectionEnd }); const h = hist.pop(); ta.value = h.v; ta.setSelectionRange(h.s, h.e); render(); }
+function redo() { if (!fut.length) return; hist.push({ v: ta.value, s: ta.selectionStart, e: ta.selectionEnd }); const h = fut.pop(); ta.value = h.v; ta.setSelectionRange(h.s, h.e); render(); }
+// keys are handled on the dialog, not the page, and Escape is stopped so it closes
+// a menu or the find bar instead of the whole ncSender dialog
+document.querySelector('.dlg').addEventListener('keydown', e => {
+  const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (ac.open && e.target === ta) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); ac.idx = (ac.idx + 1) % ac.items.length; return drawAC(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); ac.idx = (ac.idx - 1 + ac.items.length) % ac.items.length; return drawAC(); }
+    if (e.key === 'Tab' || e.key === 'Enter') { e.preventDefault(); return acceptAC(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return closeAC(); }
+  }
+  if (e.key === 'Escape') { e.stopPropagation(); if (document.querySelector('.menu.open')) return closeMenus(); if (!$('toolRow').hidden) return closeTool(); if (!$('findRow').hidden) { $('findRow').hidden = true; $('bFind').classList.remove('on'); ta.focus(); return render(); } }
+  if (c && k === 's') { e.preventDefault(); return reviewSave(); }
+  if (c && k === 'f') { e.preventDefault(); return openFind(false); }
+  if (c && k === 'h') { e.preventDefault(); return openFind(true); }
+  if (e.target === ta) {
+    if (c && k === 'z' && !e.shiftKey) { e.preventDefault(); return undo(); }
+    if (c && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); return redo(); }
+    if (c && k === '/') { e.preventDefault(); return toggleComment(); }
+    if (c && k === 'd') { e.preventDefault(); return dupLine(); }
+    if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); return moveLine(-1); }
+    if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); return moveLine(1); }
+    if (e.key === 'Tab') { e.preventDefault(); return; }
+  }
+  if (e.target === $('fq') && e.key === 'Enter') { e.preventDefault(); return stepMatch(e.shiftKey ? -1 : 1); }
+  if (e.target === $('fr') && e.key === 'Enter') { e.preventDefault(); return c ? replaceAll() : replaceOne(); }
+  if (e.target === $('tVal') && e.key === 'Enter') { e.preventDefault(); return applyTool(); }
+});
+$('bUndo').onclick = undo; $('bRedo').onclick = redo;
+$('bFind').onclick = () => $('findRow').hidden ? openFind(false) : ($('findRow').hidden = true, $('bFind').classList.remove('on'), render());
+$('fClose').onclick = () => { $('findRow').hidden = true; $('bFind').classList.remove('on'); render(); };
+$('fq').addEventListener('input', () => { find.cur = -1; render(); if (find.matches.length) { find.cur = -1; stepMatch(1); } });
+['oCase', 'oWord', 'oRe', 'oSel'].forEach(id => $(id).onclick = () => {
+  const key = { oCase: 'cs', oWord: 'word', oRe: 're', oSel: 'sel' }[id]; find[key] = !find[key]; $(id).classList.toggle('on', find[key]);
+  if (key === 'sel') find.selRange = find.sel ? selLines() : null; find.cur = -1; render(); });
+$('fNext').onclick = () => stepMatch(1); $('fPrev').onclick = () => stepMatch(-1);
+$('fRep').onclick = replaceOne; $('fAll').onclick = replaceAll;
+function closeMenus() { document.querySelectorAll('.menu').forEach(m => m.classList.remove('open')); }
+$('bTools').onclick = e => { e.stopPropagation(); const o = $('mTools').classList.contains('open'); closeMenus(); if (!o) $('mTools').classList.add('open'); };
+$('bInsert').onclick = e => { e.stopPropagation(); const o = $('mInsert').classList.contains('open'); closeMenus(); if (!o) $('mInsert').classList.add('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('.menu-wrap')) closeMenus(); });
+$('mTools').addEventListener('click', e => { const t = e.target.closest('[data-tool]'); if (t) openTool(t.dataset.tool); });
+$('mInsert').addEventListener('click', e => { const t = e.target.closest('[data-snip]'); if (t) insertSnip(t.dataset.snip); });
+$('tVal').addEventListener('input', previewTool); $('tScope').addEventListener('change', previewTool);
+$('tApply').onclick = applyTool; $('tCancel').onclick = closeTool;
+$('bKeys').onclick = () => { $('keys').classList.toggle('open'); $('bKeys').classList.toggle('on'); };
+$('bSave').onclick = reviewSave; $('bSaveAs').onclick = saveAs; $('bCommit').onclick = reviewCommit;
+$('simRun').onchange = e => { ta.readOnly = e.target.checked; $('edwrap').classList.toggle('locked', e.target.checked);
+  ['bSave', 'bCommit', 'bTools', 'bInsert', 'fRep', 'fAll'].forEach(id => $(id).disabled = e.target.checked); if (!e.target.checked) render(); };
+
+// open mid-edit: cursor on the scaled feed line
+render();
+(function () { const lines = ta.value.split('\n'); const i = lines.indexOf('G1 X3.65 F48'); goLine(i, 9); })();
+</script>
+</body>
+</html>
