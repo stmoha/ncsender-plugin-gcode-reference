@@ -8,7 +8,7 @@ The preview map, definitions, problems and outline are there as soon as you open
 - **It opens in View**, with the editing tools greyed out, so nothing can change by accident.
 - **View and Edit are the same screen.** Nothing moves or changes size when you switch.
 - **Start typing, or tap a grey tool, and it asks** whether to turn on editing. Say yes to a tool and it carries on with it.
-- **Save, Save as and Commit to job stay off until something has changed.** A job that isn't a file in ncSender's list can still be kept with Save as straight away.
+- **Save stays off until something has changed.** A job that isn't a file in ncSender's list can still be kept with Save as straight away.
 - **The Scratch pad** is always ready to type in.
 
 ### 🔍 Zoom and move the preview
@@ -18,9 +18,9 @@ The preview map, definitions, problems and outline are there as soon as you open
 - While you're zoomed in, moving the cursor to a line that's out of sight brings it into view.
 
 ### 🧹 A tidier set of buttons
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bbcbf686d22f0abee6f651b89b63686ee4e61a49/.github/release-images/v2.3.1-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with Save, Save as and Commit to job at the lower right of the code">
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bbcbf686d22f0abee6f651b89b63686ee4e61a49/.github/release-images/v2.3.1-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with the Save menu open at the lower right of the code">
 
-- **Save, Save as and Commit to job are now at the lower right of the code**, next to the note that says whether your changes are saved.
+- **One Save button**, at the lower right of the code, next to the note that says whether your changes are saved. Tap it to pick **Save**, **Save as** or **Commit to job**; each says what it does. `Ctrl+S` goes straight to Save.
 - **Two rows at the top instead of three:** which file is open and View / Edit, then the tools.
 - **Comment** is in the **Tools** menu (or press `Ctrl+/`), and **Reload** is the round arrow beside the file name.
 - **Go to**, at the lower left, jumps to a line, or selects a range such as `120-135`. `Ctrl+G` takes you there.

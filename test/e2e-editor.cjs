@@ -128,10 +128,16 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(500);
   await p.waitForSelector('#gex-slot .CodeMirror', { timeout: 5000 });
   await p.waitForTimeout(600);
-  const ui = () => p.evaluate(() => { const o = {}; for (const id of ['save', 'saveas', 'commit', 'toolsbtn', 'insbtn', 'keysbtn', 'findbtn', 'run']) {
+  const pick = async id => { await p.click('#gex-savebtn'); await p.click('#gex-' + id); };
+  const ui = () => p.evaluate(() => { const o = {}, sb = document.getElementById('gex-savebtn');
+    // what the Save menu offers; the button itself is off when nothing is
+    if (!sb.disabled) sb.click();
+    for (const id of ['save', 'saveas', 'commit']) { const b = document.getElementById('gex-' + id); o[id] = sb.disabled || !b || b.disabled ? 'disabled' : 'on'; }
+    if (!sb.disabled) sb.click();
+    for (const id of ['toolsbtn', 'insbtn', 'keysbtn', 'findbtn', 'run']) {
     const b = document.getElementById('gex-' + id); o[id] = b.disabled ? 'disabled' : b.classList.contains('gex-off') ? 'grey' : 'on'; }
     o.view = document.getElementById('gex-view').classList.contains('on'); o.edit = document.getElementById('gex-editon').classList.contains('on'); return o; });
-  const boxes = () => p.evaluate(() => ['gref-leftpane', 'gex-slot', 'gex-pv', 'gref-exout', 'gex-bar1', 'gex-bar2', 'gex-commit'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }).join(' | '));
+  const boxes = () => p.evaluate(() => ['gref-leftpane', 'gex-slot', 'gex-pv', 'gref-exout', 'gex-bar1', 'gex-bar2', 'gex-savebtn'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }).join(' | '));
   let u = await ui();
   check('opens in View, in the same layout, with the editing tools grey', u.view && !u.edit && u.toolsbtn === 'grey' && u.insbtn === 'grey' && u.keysbtn === 'grey' && u.findbtn === 'on', u);
   const outline = () => p.evaluate(() => [...document.querySelectorAll('.gex-seg .on')].map(b => { const c = getComputedStyle(b), r = b.getBoundingClientRect();
@@ -139,7 +145,7 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
       document.elementFromPoint(r.right - 0.5, r.y + r.height / 2) === b && document.elementFromPoint(r.left + 0.5, r.y + r.height / 2) === b; }));
   check('the chosen button of each pair is outlined on all four sides', JSON.stringify(await outline()) === '[true,true]', await outline());
   check('grey tools look grey', (await p.evaluate(() => getComputedStyle(document.getElementById('gex-toolsbtn')).opacity)) === '0.45');
-  check('Save, Save as and Commit sit at the lower right of the code', await p.evaluate(() => { const c = document.getElementById('gex-commit').getBoundingClientRect(), s = document.getElementById('gex-slot').getBoundingClientRect(); return c.top >= s.bottom && s.right - c.right < 20; }));
+  check('one Save button sits at the lower right of the code', await p.evaluate(() => { const c = document.getElementById('gex-savebtn').getBoundingClientRect(), s = document.getElementById('gex-slot').getBoundingClientRect(); return c.top >= s.bottom && s.right - c.right < 20; }));
   check('Save, Save as and Commit are off until something changes', u.save === 'disabled' && u.saveas === 'disabled' && u.commit === 'disabled', u);
   const vBoxes = await boxes();
   await p.screenshot({ path: path.join(OUT, 'editor-view.png') });
@@ -172,6 +178,13 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   // unsaved edits can still be saved from View, and survive the switch
   await cm('cm.replaceRange("(t)", { line: 2, ch: 3 });'); u = await ui();
   check('a change turns them on', u.save === 'on' && u.saveas === 'on' && u.commit === 'on', u);
+  await p.click('#gex-savebtn');
+  const mn = await p.evaluate(() => { const m = document.getElementById('gex-menu').getBoundingClientRect(), b = document.getElementById('gex-savebtn').getBoundingClientRect();
+    return { items: [...document.querySelectorAll('#gex-menu b')].map(x => x.textContent), above: m.bottom <= b.top && m.top > 0, right: Math.abs(m.right - b.right) < 2 }; });
+  check('Save opens a menu above it: Save, Save as, Commit to job', JSON.stringify(mn.items) === '["Save","Save as\u2026","Commit to job"]' && mn.above && mn.right, mn);
+  await p.screenshot({ path: path.join(OUT, 'editor-savemenu.png') });
+  await p.keyboard.press('Escape');
+  check('Escape closes the Save menu', !(await p.locator('#gex-menu').isVisible()) && await p.locator('#gref-root').isVisible());
   await p.click('#gex-view'); u = await ui();
   check('back in View the edit is kept and can be saved', u.view && u.save === 'on' && /G54\(t\)/.test(await cmv()), u);
   await p.click('#gex-editon'); await cm('cm.undo(); cm.setCursor({ line: 0, ch: 0 });'); u = await ui();
@@ -249,7 +262,7 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
 
   // ---- Save: backup, then the file (same line endings), then load ----
   posts.length = 0;
-  await p.click('#gex-save'); await p.waitForTimeout(200);
+  await pick('save'); await p.waitForTimeout(200);
   check('Save shows what changed first', /Save over fixture\.nc/.test(await p.textContent('#gex-modal')) && /P0\.5/.test(await p.textContent('#gex-modal')));
   await p.click('#gex-dosave'); await p.waitForTimeout(600);
   const urls = posts.map(x => x.url + (x.body.path ? ':' + x.body.path.replace(/\d{8}-\d{6}-\d{3}/, 'STAMP') : ''));
@@ -265,21 +278,21 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   files['jobs/fixture.nc'] = files['jobs/fixture.nc'].replace('M30', 'M30 (changed elsewhere)');
   await cm('cm.replaceRange("(note)\\n", { line: 0, ch: 0 });');
   posts.length = 0;
-  await p.click('#gex-save'); await p.click('#gex-dosave'); await p.waitForTimeout(400);
+  await pick('save'); await p.click('#gex-dosave'); await p.waitForTimeout(400);
   check('warns when the file changed on ncSender meanwhile', /changed on ncSender/.test(await p.textContent('#gex-modal')) && posts.length === 0, posts);
   await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   check('Escape closes the box, not the dialog', !(await p.locator('#gex-modal').isVisible()) && await p.locator('#gref-root').isVisible());
 
   // ---- Commit to job ----
   posts.length = 0;
-  await p.click('#gex-commit'); await p.click('#gex-docommit'); await p.waitForTimeout(400);
+  await pick('commit'); await p.click('#gex-docommit'); await p.waitForTimeout(400);
   const lt = posts.find(x => x.url === '/api/gcode-files/load-temp');
   check('Commit loads the text as the job, file untouched', lt && lt.body.sourceFile === 'jobs/fixture.nc' && lt.body.filename === 'fixture.nc' &&
     /^\(note\)\r\n/.test(lt.body.content) && !posts.some(x => x.url.endsWith('/file/save')), posts);
 
   // ---- Save as ----
   posts.length = 0;
-  await p.click('#gex-saveas'); await p.waitForTimeout(400);
+  await pick('saveas'); await p.waitForTimeout(400);
   check('Save as lists ncSender\u2019s folders', await p.locator('.gex-fold').count() === 2);
   const nh = await p.evaluate(() => document.getElementById('gex-saname').getBoundingClientRect().height);
   check('Save as: the file name box is one line high', nh < 48, nh);
@@ -301,7 +314,7 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   // save twice more so there are versions
   for (const tag of ['(v3)', '(v4)']) {
     await cm('cm.replaceRange(a + "\\n", { line: 0, ch: 0 });', tag);
-    await p.click('#gex-save'); await p.click('#gex-dosave'); await p.waitForTimeout(500);
+    await pick('save'); await p.click('#gex-dosave'); await p.waitForTimeout(500);
   }
   await p.click('.gex-ptab:has-text("History")'); await p.waitForTimeout(400);
   check('History lists earlier saves', await p.locator('#gex-pbody .gex-vrow').count() === 2, await p.locator('#gex-pbody .gex-vrow').count());
@@ -459,7 +472,7 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   job.status = 'running';
   await p.waitForTimeout(3000);
   const lock = await p.evaluate(() => ({ ro: document.querySelector('#gex-slot .CodeMirror').CodeMirror.getOption('readOnly'),
-    note: document.getElementById('gex-note').textContent, commit: document.getElementById('gex-commit').disabled }));
+    note: document.getElementById('gex-note').textContent, commit: document.getElementById('gex-savebtn').disabled }));
   check('locked while a job runs', lock.ro === true && /job is running/.test(lock.note) && lock.commit, lock);
   job.status = 'completed';
   await p.waitForTimeout(3000);

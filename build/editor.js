@@ -452,10 +452,7 @@
            'onkeydown="if(event.key===&quot;Enter&quot;)grefEdGoto(this.value)"></label><span id="gex-status" style="display:contents"></span></div><div class="gex-savebar">' +
            '<span id="gex-dirty" class="gex-chip" style="display:none"></span>' +
            '<span id="gex-jobbadge" class="gex-chip job" style="display:none">ncSender runs your edited copy</span>' +
-           '<span class="gex-seg">' +
-           (isPaste ? '' : '<button ' + btn + ' id="gex-save" onclick="grefEdSave()" title="Save over the file (Ctrl+S)">Save</button>') +
-           '<button ' + btn + ' id="gex-saveas" onclick="grefEdSaveAs()" title="Save to a new file">Save as&hellip;</button></span>' +
-           '<button class="gcfg-btn gex-b primary" id="gex-commit" onclick="grefEdCommit()" title="Load this text as the job in ncSender, without changing any file">' + ic('<path d="M20 6 9 17l-5-5"/>') + ' Commit to job</button>' +
+           '<button class="gcfg-btn gex-b primary" id="gex-savebtn" aria-haspopup="menu" onclick="grefEdSaveMenu()" title="Save the file, save to a new one, or only load your edits as the job">Save <span aria-hidden="true">\u25b4</span></button>' +
            '</div></div>';
       h += '</div>';
       h += '<div class="gref-divider" onpointerdown="grefSplitStart(event)" onmousedown="if(!window.PointerEvent)grefSplitStart(event)" title="Drag to resize the panes" ' +
@@ -527,7 +524,7 @@
           var m = document.getElementById('gex-menu');
           if (!m || m.style.display === 'none') return;
           var t = e.target;
-          if (m.contains(t) || (t.closest && (t.closest('#gex-toolsbtn') || t.closest('#gex-insbtn')))) return;
+          if (m.contains(t) || (t.closest && (t.closest('#gex-toolsbtn') || t.closest('#gex-insbtn') || t.closest('#gex-savebtn')))) return;
           edMenuClose();
         }, true);
         window.addEventListener('resize', function () { if (ED.on) edPvSoon(); });
@@ -590,7 +587,7 @@
     }
 
     function edReady() { return !!ED.cm && (ED.src === 'paste' || ED.file.status === 'ready'); }
-    // Save, Save as and Commit wait for a change; the editing tools are grey
+    // the Save menu (Save, Save as, Commit to job) waits for a change; the editing tools are grey
     // in View, where tapping one asks to turn editing on
     function edButtons() {
       var ready = edReady(), locked = ED.job.locked, view = !ED.edit[ED.src], f = ED.file;
@@ -620,7 +617,14 @@
           commit = (dirty || (ED.job.temp && !!f.path && ED.job.source === f.src)) && !edMatchesJob();
         }
       }
-      set('gex-save', !save); set('gex-saveas', !saveAs); set('gex-commit', !commit);
+      ED.can = { save: save, saveAs: saveAs, commit: commit };
+      set('gex-savebtn', !(save || saveAs || commit));
+      // an open Save menu follows along, e.g. when a job starts meanwhile
+      var mn = document.getElementById('gex-menu');
+      if (mn && mn.style.display !== 'none' && mn.getAttribute('data-for') === 'gex-savebtn') {
+        if (!(save || saveAs || commit)) edMenuClose();
+        else { set('gex-save', !save); set('gex-saveas', !saveAs); set('gex-commit', !commit); }
+      }
     }
 
     function edApplyLock() {
@@ -1280,7 +1284,17 @@
         '<button class="gcfg-btn gex-b" onclick="grefEdSaveAs()">Save as a new file&hellip;</button>' +
         '<button class="gcfg-btn gex-b primary" id="gex-dosave" onclick="grefEdDoSave(false)">Save</button></div>');
     }
-    window.grefEdSave = function () { edSave(); };
+    window.grefEdSave = function () { edMenuClose(); edSave(); };
+    window.grefEdSaveMenu = function () {
+      var can = ED.can || {}, paste = ED.src === 'paste';
+      var it = function (id, on, fn, label, key, hint) {
+        return '<button class="gex-mi gex-mi2" id="' + id + '" role="menuitem"' + (on ? '' : ' disabled') + ' onclick="' + fn + '()"><span><b>' + label + '</b>' + (key ? '<kbd>' + key + '</kbd>' : '') + '<i>' + hint + '</i></span></button>';
+      };
+      edMenuOpen('gex-savebtn',
+        (paste ? '' : it('gex-save', can.save, 'grefEdSave', 'Save', 'Ctrl+S', ED.file.path ? 'Replace ' + esc(ED.file.name) + '. The old version is kept in History.' : 'This job isn\u2019t a file in ncSender\u2019s list yet: use Save as.')) +
+        it('gex-saveas', can.saveAs, 'grefEdSaveAs', 'Save as\u2026', '', 'Keep it as a new file, and load that as the job.') +
+        it('gex-commit', can.commit, 'grefEdCommit', 'Commit to job', '', 'Load your edits as the job, without changing any file.'), true);
+    };
     window.grefEdDoSave = function (overwrite) {
       var path = ED.file.path, text = edText(), btn = document.getElementById('gex-dosave');
       if (btn) { btn.disabled = true; btn.textContent = 'Saving\u2026'; }
@@ -1364,7 +1378,7 @@
         var s = document.getElementById('gex-dosaveas'); if (s) s.textContent = 'Save';
       };
     }
-    window.grefEdSaveAs = function () { edSaveAs(); };
+    window.grefEdSaveAs = function () { edMenuClose(); edSaveAs(); };
     window.grefEdDoSaveAs = function (overwrite) {
       var nm = document.getElementById('gex-saname'), msg = document.getElementById('gex-samsg');
       var name = (nm && nm.value || '').trim();
@@ -1417,7 +1431,7 @@
         '<div class="gex-mf"><button class="gcfg-btn gex-b" onclick="grefEdModalClose()">Cancel</button>' +
         '<button class="gcfg-btn gex-b primary" id="gex-docommit" onclick="grefEdDoCommit()">Commit to job</button></div>');
     }
-    window.grefEdCommit = function () { edCommit(); };
+    window.grefEdCommit = function () { edMenuClose(); edCommit(); };
     window.grefEdDoCommit = function () {
       var fromFile = ED.src === 'file', btn = document.getElementById('gex-docommit');
       if (btn) { btn.disabled = true; btn.textContent = 'Loading\u2026'; }
@@ -1722,9 +1736,9 @@
     function edMenuClose() {
       var m = document.getElementById('gex-menu');
       if (m) { m.style.display = 'none'; m.innerHTML = ''; }
-      ['gex-toolsbtn', 'gex-insbtn'].forEach(function (id) { var b = document.getElementById(id); if (b) b.classList.remove('on'); });
+      ['gex-toolsbtn', 'gex-insbtn', 'gex-savebtn'].forEach(function (id) { var b = document.getElementById(id); if (b) b.classList.remove('on'); });
     }
-    function edMenuOpen(btnId, html) {
+    function edMenuOpen(btnId, html, above) {
       var m = document.getElementById('gex-menu'), b = document.getElementById(btnId), host = document.getElementById('gref-body') || document.getElementById('gref-exwrap');
       if (!m || !b || !host) return;
       if (m.style.display !== 'none' && m.getAttribute('data-for') === btnId) { edMenuClose(); return; }
@@ -1736,7 +1750,8 @@
       var op = m.offsetParent || host, br = b.getBoundingClientRect(), hr = op.getBoundingClientRect();
       var left = Math.max(0, Math.min(br.left - hr.left, hr.width - m.offsetWidth - 4));
       m.style.left = left + 'px';
-      m.style.top = (br.bottom - hr.top + (op.scrollTop || 0) + 4) + 'px';
+      if (above) m.style.left = Math.max(0, br.right - hr.left - m.offsetWidth) + 'px';
+      m.style.top = ((above ? br.top - m.offsetHeight - 4 : br.bottom + 4) - hr.top + (op.scrollTop || 0)) + 'px';
       b.classList.add('on');
     }
     function edInchAtCursor() {
