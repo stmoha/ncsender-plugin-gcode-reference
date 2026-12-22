@@ -5,6 +5,8 @@ The new RapidChangeATC Air tool-changer plugin is now covered:
 - **`$TLS`** and **`$SLOT<n>`** say they come from RapidChangeATC Air as well; on that plugin the slot numbers count on through every magazine
 - **`#<_rca_ok>`**, the flag the plugin sets while it checks its wireless tool sensor, is in the Reference and explained in the G-code Editor wherever it appears
 
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/d9d15e0994f79f49fc9e4fddcdb1d493fcd851df/.github/release-images/v2.3.2-reference.png" width="720" alt="Reference: the entries that mention RapidChangeATC Air, with $TLS open">
+
 ### 🧾 Quicker updates through the plugin registry
 - The plugin's code is now laid out in ordinary lines, so ncSender's plugin registry can check each update by itself instead of waiting for a person. The plugin behaves the same.
 
