@@ -90,6 +90,13 @@ commands: README › Development.
   - Nothing to submit after a release, and the listing's version follows by
     itself. Until the bot approves, users (and the Radxa) keep what they have.
   - Never replace the ZIP of a published release; make a new release.
+  - It counts a script as "too compressed to read" when it is over 20,000
+    characters and its lines average over 500 (`is_minified` in its
+    `bot/plugin_files.py`). That held every release up to 2.3.1, because the
+    dialog was one long string in `commands.js`. The build now writes one string
+    per source line and one table entry per line (`asLines`, `asTable`), and
+    `test/commands.mjs` guards it. After that check, Claude reads the code and can
+    still ask for a person.
   - The bot holds code it can't read or that uses `eval` / `new Function`, loads
     code from the internet, or moves the machine without the user asking
     (`CONTRIBUTING.md` there). Check `approved.json` and `held.json` after a

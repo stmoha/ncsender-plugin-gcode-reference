@@ -13,5 +13,11 @@ for (const q of ['?$CD', '?M960', '??(MSG, NCSENDER_PAUSE: a | b)', '?$MEASURE_T
   if (!ok) fails++;
   console.log((ok ? 'PASS ' : 'FAIL ') + q.padEnd(34) + ' -> ' + c[0].command + (ok ? '' : '  (dialog payload is missing support/ctrl data)'));
 }
+// the registry's bot holds a release for a person when a script's lines average over 500 characters
+for (const f of ['commands.js', 'config.html']) {
+  const t = readFileSync(ROOT + '/' + f, 'utf8'), avg = Math.round(t.length / t.split('\n').length), ok = avg < 200;
+  if (!ok) fails++;
+  console.log((ok ? 'PASS ' : 'FAIL ') + f + ' is written to be read: ' + avg + ' characters a line on average');
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
 process.exitCode = fails ? 1 : 0;

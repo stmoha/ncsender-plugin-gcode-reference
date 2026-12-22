@@ -36,6 +36,16 @@ const db = {
   if (missing.length) console.warn('note: no controller-support row for', missing.join(' '));
 }
 
+// The generated files are written to be read: the plugin registry's bot (and
+// people) review every release, and a file whose lines average over 500
+// characters counts as compressed and waits for a person. So a long text
+// becomes one string per line, joined at run time, and a table one entry per
+// line. It also keeps the difference between two releases small.
+const asLines = (text) => '[\n' + text.split('\n').map((l) => JSON.stringify(l)).join(',\n') + '\n].join("\\n")';
+const asTable = (v) => Array.isArray(v)
+  ? '[\n' + v.map((e) => JSON.stringify(e)).join(',\n') + '\n]'
+  : '{\n' + Object.entries(v).map(([k, e]) => JSON.stringify(k) + ':' + JSON.stringify(e)).join(',\n') + '\n}';
+
 let dialogCore = readFileSync(join(root, 'build/dialog-core.html'), 'utf8');
 
 // ---- merge the G-code Navigator panel (build/navigator-panel.html) ----
@@ -52,13 +62,13 @@ let dialogCore = readFileSync(join(root, 'build/dialog-core.html'), 'utf8');
   const navMarkup = panel.slice(0, scriptOpen);
   const navScript = panel.slice(scriptOpen + '<script>'.length, scriptClose)
     .replace('__SERVER_PORT__', '8090');
-  const markupJson = JSON.stringify(navMarkup).split('</').join('<\\/');
-  const scriptJson = JSON.stringify(navScript).split('</').join('<\\/');
+  const markupJson = asLines(navMarkup).split('</').join('<\\/');
+  const scriptJson = asLines(navScript).split('</').join('<\\/');
   if (!dialogCore.includes("'__NAV_MARKUP__'") || !dialogCore.includes("'__NAV_SCRIPT__'"))
     throw new Error('dialog-core.html: NAV tokens missing');
   dialogCore = dialogCore
-    .replace("'__NAV_MARKUP__'", markupJson)
-    .replace("'__NAV_SCRIPT__'", scriptJson);
+    .replace("'__NAV_MARKUP__'", () => markupJson)
+    .replace("'__NAV_SCRIPT__'", () => scriptJson);
 }
 // ---- the G-code Editor (build/editor.js) goes into the dialog's own script,
 // so it shares the dialog's state and helpers ----
@@ -81,7 +91,8 @@ const logic = readFileSync(join(root, 'build/commands-logic.js'), 'utf8');
 const configTemplate = readFileSync(join(root, 'build/config-template.html'), 'utf8');
 
 // Escape '</' so embedded JSON can never terminate a <script> block.
-const safeJson = (v) => JSON.stringify(v).split('</').join('<\\/');
+const safeJson = (v) => ('{\n' + Object.entries(v).map(([k, e]) => JSON.stringify(k) + ':' +
+  (Array.isArray(e) ? asTable(e) : JSON.stringify(e))).join(',\n') + '\n}').split('</').join('<\\/');
 
 // ---------- commands.js ----------
 const header = `/**
@@ -94,13 +105,13 @@ const header = `/**
  */
 
 /* ---------- documentation database (generated) ---------- */
-var GCODE_DB = ${JSON.stringify(db.GCODE_DB)};
-var SETTINGS_DB = ${JSON.stringify(db.SETTINGS_DB)};
-var SYSTEM_DB = ${JSON.stringify(db.SYSTEM_DB)};
-var LETTER_DB = ${JSON.stringify(db.LETTER_DB)};
+var GCODE_DB = ${asTable(db.GCODE_DB)};
+var SETTINGS_DB = ${asTable(db.SETTINGS_DB)};
+var SYSTEM_DB = ${asTable(db.SYSTEM_DB)};
+var LETTER_DB = ${asTable(db.LETTER_DB)};
 
 /* ---------- dialog UI template (generated) ---------- */
-var DIALOG_TEMPLATE = ${JSON.stringify(dialogCore)};
+var DIALOG_TEMPLATE = ${asLines(dialogCore)};
 
 `;
 writeFileSync(join(root, 'commands.js'), header + logic);
