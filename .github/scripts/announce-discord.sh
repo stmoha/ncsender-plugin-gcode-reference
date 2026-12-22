@@ -31,7 +31,7 @@ ZIP_URL="https://github.com/${REPO}/releases/download/${TAG}/${ID}_${TAG}.zip"
 OWN=$(awk '/^## Also new since/ { exit } { print }' "$NOTES")
 IMAGE=$(grep -o '<img [^>]*src="[^"]*"' <<< "$OWN" | sed 's/.*src="\([^"]*\)".*/\1/' | sed -n 1p || true)
 DESC=$(sed -n 's/^### */- /p' <<< "$OWN" | sed -n 1,8p)
-DESC="${DESC:+${DESC}$'\n\n'}**[See what's new, with screenshots](${RELEASE_URL})**"
+DESC="${DESC:+${DESC}$'\n\n'}**[See the full release notes on GitHub](${RELEASE_URL})**"
 
 PAYLOAD=$(jq -n \
   --arg title "${NAME} ${TAG} released" \
