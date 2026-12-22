@@ -3,7 +3,7 @@
 ### 👀 The G-code Editor opens ready to read, and editing is one tap away
 The preview map, definitions, problems and outline are there as soon as you open the tab. You no longer have to press Edit to see them.
 
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/48545343acb876d639e79c40e8e5ca431d968b05/.github/release-images/v2.3.1-editor-view.png" width="720" alt="The G-code Editor in View: the editing tools are grey, with the preview map and definitions beside the code">
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bbcbf686d22f0abee6f651b89b63686ee4e61a49/.github/release-images/v2.3.1-editor-view.png" width="720" alt="The G-code Editor in View: the editing tools are grey, with the preview map and definitions beside the code">
 
 - **It opens in View**, with the editing tools greyed out, so nothing can change by accident.
 - **View and Edit are the same screen.** Nothing moves or changes size when you switch.
@@ -12,7 +12,7 @@ The preview map, definitions, problems and outline are there as soon as you open
 - **The Scratch pad** is always ready to type in.
 
 ### 🧹 A tidier set of buttons
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/48545343acb876d639e79c40e8e5ca431d968b05/.github/release-images/v2.3.1-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with Save, Save as and Commit to job at the lower right of the code">
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bbcbf686d22f0abee6f651b89b63686ee4e61a49/.github/release-images/v2.3.1-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with Save, Save as and Commit to job at the lower right of the code">
 
 - **Save, Save as and Commit to job are now at the lower right of the code**, next to the note that says whether your changes are saved.
 - **Two rows at the top instead of three:** which file is open and View / Edit, then the tools.
