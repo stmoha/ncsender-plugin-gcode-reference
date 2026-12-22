@@ -11,6 +11,12 @@ The preview map, definitions, problems and outline are there as soon as you open
 - **Save, Save as and Commit to job stay off until something has changed.** A job that isn't a file in ncSender's list can still be kept with Save as straight away.
 - **The Scratch pad** is always ready to type in.
 
+### 🔍 Zoom and move the preview
+- **Zoom** with the scroll wheel, or by pinching and spreading two fingers. It zooms in on the spot you point at.
+- **Drag** to move around. A tap still goes to that move's line.
+- **Fit** shows the whole job again.
+- While you're zoomed in, moving the cursor to a line that's out of sight brings it into view.
+
 ### 🧹 A tidier set of buttons
 <img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bbcbf686d22f0abee6f651b89b63686ee4e61a49/.github/release-images/v2.3.1-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with Save, Save as and Commit to job at the lower right of the code">
 

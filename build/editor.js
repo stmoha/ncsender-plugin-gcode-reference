@@ -190,7 +190,7 @@
         inputStyle: 'textarea', viewportMargin: 20, extraKeys: keys
       });
       ED.cm.on('changes', function () { ED.lines = null; edDirtyChip(); edRunBtn(); edSchedule(); if (ED.src === 'paste') edPasteSync(); });
-      ED.cm.on('cursorActivity', function () { edSpot(-1); edStatus(); edDefSoon(); edRunBtn(); edPvSoon(); });
+      ED.cm.on('cursorActivity', function () { ED.pvFollow = true; edSpot(-1); edStatus(); edDefSoon(); edRunBtn(); edPvSoon(); });
       ED.cm.on('inputRead', function (cm, ch) { if (/^[GgMm0-9.]$/.test(ch.text.join(''))) edHint(cm, false); });
       ED.cm.on('gutterClick', function (cm, line, gutter) { if (gutter === 'gex-gut-pb') { ED.panel = 'prob'; edPanel(); } });
       // in View, trying to change the text asks whether to turn editing on
@@ -465,8 +465,9 @@
            'border:1px solid var(--color-border,#333a45);border-radius:var(--radius-small,6px);overflow:hidden">';
       h += '<div id="gex-pv" class="gex-pv' + (edPvOpen() ? '' : ' closed') + '"><div class="gex-pvh"><b>Preview</b>' +
            '<span class="gex-pvkey"><i class="cut"></i>cutting <i class="rap"></i>rapid <i class="cur"></i>the cursor\u2019s lines</span>' +
-           '<span style="flex:1"></span><button class="gex-pvtog" id="gex-pvtog" onclick="grefEdPreview()"></button></div>' +
-           '<canvas id="gex-pvcv" class="gex-pvcv" title="Tap a move to go to its line"></canvas><div id="gex-travel" class="gex-travel"></div></div>';
+           '<span style="flex:1"></span><button class="gex-pvtog" id="gex-pvfit" onclick="grefEdPvFit()" title="Show the whole job again" style="visibility:hidden">Fit</button>' +
+           '<button class="gex-pvtog" id="gex-pvtog" onclick="grefEdPreview()"></button></div>' +
+           '<canvas id="gex-pvcv" class="gex-pvcv" title="Tap a move to go to its line. Scroll or pinch to zoom, drag to move around."></canvas><div id="gex-travel" class="gex-travel"></div></div>';
       h += '<div class="gex-ptabs" id="gex-ptabs"></div>';
       h += '<div id="gref-exout" style="flex:1;overflow-y:auto;min-width:0;padding:8px">' +
            (!ED.cm && state.explainText.trim() ? renderExplainOutput(state.explainText, isPaste ? 0 : null) : '') + '</div>';
@@ -514,7 +515,7 @@
       if (!ED.poll) edStartPoll();
       edPvLayout();
       var cv = document.getElementById('gex-pvcv');
-      if (cv) cv.onclick = edPvClick;
+      if (cv) edPvWire(cv);
       // coming back to the tab: nothing to work out again if the text is the same
       if (ED.anDoc === ED.cm.getDoc() && ED.cm.isClean(ED.anGen)) { edPanel(); edDrawPreview(); edTravel(); }
       else edSchedule(true);
@@ -1899,7 +1900,7 @@
           } else { cx = x + (w.I || 0); cy = y + (w.J || 0); r = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)); }
           var a0 = Math.atan2(y - cy, x - cx), a1 = Math.atan2(ny - cy, nx - cx), sw = a1 - a0;
           if (st.motion === 2) { if (sw >= 0) sw -= 2 * Math.PI; } else if (sw <= 0) sw += 2 * Math.PI;
-          var steps = Math.max(2, Math.min(64, Math.ceil(Math.abs(sw) * Math.max(r, 1) / 2)));
+          var steps = Math.max(2, Math.min(64, Math.ceil(Math.abs(sw) * Math.max(r / 2, 5.7)))); // at most 10 degrees a step, so small arcs stay round zoomed in
           var px = x, py = y, pz = z;
           for (var s = 1; s <= steps; s++) {
             var a = a0 + sw * s / steps, qx = s === steps ? nx : cx + r * Math.cos(a), qy = s === steps ? ny : cy + r * Math.sin(a), qz = z + (nz - z) * s / steps;
@@ -1943,31 +1944,51 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, r.width, r.height);
       var b = P.box;
-      if (!(b.x1 >= b.x0)) { g.fillStyle = '#93a2b4'; g.font = '13px system-ui'; g.fillText('No moves to draw yet.', 12, 22); return; }
+      if (!(b.x1 >= b.x0)) { ED.pvMap = null; g.fillStyle = '#93a2b4'; g.font = '13px system-ui'; g.fillText('No moves to draw yet.', 12, 22); return; }
       var pad = 14, w = Math.max(b.x1 - b.x0, 0.001), h = Math.max(b.y1 - b.y0, 0.001);
-      var k = Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h);
-      var ox = pad + (r.width - 2 * pad - w * k) / 2 - b.x0 * k, oy = r.height - pad - (r.height - 2 * pad - h * k) / 2 + b.y0 * k;
-      ED.pvMap = { k: k, ox: ox, oy: oy };
+      var fit = Math.max(1e-6, Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h));
+      // pvView: where the user zoomed or dragged to (scale and middle, in mm);
+      // null shows the whole job. It belongs to one text, so another file starts whole.
+      if (ED.pvView && ED.pvView.doc !== ED.anDoc) ED.pvView = null;
+      var V = ED.pvView, s = P.seg, n = s.length / 6, i;
+      var sel0 = ED.cm ? ED.cm.getCursor('from').line : -1, sel1 = ED.cm ? ED.cm.getCursor('to').line : -1, last = -1;
+      for (i = 0; i < n && P.lineOf[i] <= sel1; i++) last = i;
+      if (V && ED.pvFollow && last >= 0) {
+        // the cursor moved to a line that is out of sight: bring it in
+        var tx = s[last * 6 + 3], ty = s[last * 6 + 4];
+        if (Math.abs(tx - V.cx) * V.k > r.width / 2 || Math.abs(ty - V.cy) * V.k > r.height / 2) { V.cx = tx; V.cy = ty; }
+      }
+      ED.pvFollow = false;
+      var k = V ? V.k : fit, cx = V ? V.cx : (b.x0 + b.x1) / 2, cy = V ? V.cy : (b.y0 + b.y1) / 2;
+      var ox = r.width / 2 - cx * k, oy = r.height / 2 + cy * k;
+      ED.pvMap = { k: k, ox: ox, oy: oy, fit: fit, cx: cx, cy: cy };
+      var fb = document.getElementById('gex-pvfit');
+      if (fb) fb.style.visibility = V ? '' : 'hidden';
       var X = function (v) { return ox + v * k; }, Y = function (v) { return oy - v * k; };
-      var s = P.seg, n = s.length / 6, i;
+      // draw only the part of a move that shows: zoomed in, a move can be
+      // hundreds of screens long, and dashing all of it is slow
+      var seg = function (i) {
+        var x0 = X(s[i * 6]), y0 = Y(s[i * 6 + 1]), dx = X(s[i * 6 + 3]) - x0, dy = Y(s[i * 6 + 4]) - y0, t0 = 0, t1 = 1, m = 6, t;
+        if (dx) { t = [(-m - x0) / dx, (r.width + m - x0) / dx]; t0 = Math.max(t0, Math.min(t[0], t[1])); t1 = Math.min(t1, Math.max(t[0], t[1])); }
+        else if (x0 < -m || x0 > r.width + m) return;
+        if (dy) { t = [(-m - y0) / dy, (r.height + m - y0) / dy]; t0 = Math.max(t0, Math.min(t[0], t[1])); t1 = Math.min(t1, Math.max(t[0], t[1])); }
+        else if (y0 < -m || y0 > r.height + m) return;
+        if (t0 > t1) return;
+        g.moveTo(x0 + dx * t0, y0 + dy * t0); g.lineTo(x0 + dx * t1, y0 + dy * t1);
+      };
       // work zero
       g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(X(0) - 8, Y(0)); g.lineTo(X(0) + 8, Y(0)); g.moveTo(X(0), Y(0) - 8); g.lineTo(X(0), Y(0) + 8); g.stroke();
       g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,140,0,0.55)'; g.beginPath();
-      for (i = 0; i < n; i++) if (!s[i * 6 + 5]) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
+      for (i = 0; i < n; i++) if (!s[i * 6 + 5]) seg(i);
       g.stroke(); g.setLineDash([]);
       g.strokeStyle = IS_LIGHT ? '#2E86C1' : '#56b6e6'; g.lineWidth = 1.2; g.beginPath();
-      for (i = 0; i < n; i++) if (s[i * 6 + 5]) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
+      for (i = 0; i < n; i++) if (s[i * 6 + 5]) seg(i);
       g.stroke();
       // the lines the cursor is on, and where the tool is then
       if (ED.cm) {
-        var a = ED.cm.getCursor('from').line, z = ED.cm.getCursor('to').line, lo = P.lineOf, last = -1;
         g.strokeStyle = IS_LIGHT ? '#111' : '#fff'; g.lineWidth = 3; g.beginPath();
-        for (i = 0; i < n; i++) {
-          if (lo[i] > z) break;
-          if (lo[i] >= a) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
-          last = i;
-        }
+        for (i = 0; i <= last; i++) if (P.lineOf[i] >= sel0) seg(i);
         g.stroke();
         if (last >= 0) {
           g.fillStyle = '#10b981'; g.beginPath(); g.arc(X(s[last * 6 + 3]), Y(s[last * 6 + 4]), 5, 0, 2 * Math.PI); g.fill();
@@ -1986,7 +2007,72 @@
         var ex = x0 + t * dx - mx, ey = y0 + t * dy - my, d = ex * ex + ey * ey;
         if (d < bd) { bd = d; best = i; }
       }
-      if (best >= 0) edGoLine(P.lineOf[best]);
+      if (best >= 0) { edGoLine(P.lineOf[best]); ED.pvFollow = false; }
+    }
+    window.grefEdPvFit = function () { ED.pvView = null; edPvSoon(); };
+    // Show scale k with the job point (wx, wy) at (px, py) on the canvas
+    function edPvSet(k, wx, wy, px, py, cv) {
+      var M = ED.pvMap, b = ED.parsed && ED.parsed.box, r = cv.getBoundingClientRect();
+      if (!M || !b) return;
+      // zooming out stops at the whole job
+      if (k < M.k && k <= M.fit) { ED.pvView = null; edPvSoon(); return; }
+      k = Math.min(k, M.fit * 400);
+      var cx = wx + (r.width / 2 - px) / k, cy = wy - (r.height / 2 - py) / k;
+      // the middle stays on the job, so it can't be dragged out of sight
+      cx = Math.max(b.x0, Math.min(b.x1, cx)); cy = Math.max(b.y0, Math.min(b.y1, cy));
+      ED.pvView = { doc: ED.anDoc, k: k, cx: cx, cy: cy };
+      // the next event may come before the redraw
+      ED.pvMap = { k: k, fit: M.fit, cx: cx, cy: cy, ox: r.width / 2 - cx * k, oy: r.height / 2 + cy * k };
+      edPvSoon();
+    }
+    // wheel and pinch zoom, drag (one finger, two, or the mouse) moves; a tap still goes to the line
+    function edPvWire(cv) {
+      var pts = {}, moved = false, startX = 0, startY = 0, grip = null;
+      function at(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      // the middle of the fingers, how far apart they are, and what is under them
+      function hold() {
+        var ids = Object.keys(pts), M = ED.pvMap;
+        if (!ids.length || !M) return null;
+        var a = pts[ids[0]], b = pts[ids[1]] || a, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+        return { x: x, y: y, d: Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)), k: M.k, wx: (x - M.ox) / M.k, wy: (M.oy - y) / M.k };
+      }
+      cv.addEventListener('wheel', function (e) {
+        var M = ED.pvMap;
+        e.preventDefault();
+        if (!M) return;
+        var p = at(e), d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+        // a trackpad pinch arrives as small wheel steps with Ctrl
+        var f = Math.exp(-Math.max(-2400, Math.min(2400, d)) * (e.ctrlKey && Math.abs(d) < 50 ? 0.01 : 0.002));
+        edPvSet(M.k * f, (p.x - M.ox) / M.k, (M.oy - p.y) / M.k, p.x, p.y, cv);
+      }, { passive: false });
+      cv.addEventListener('pointerdown', function (e) {
+        if (!Object.keys(pts).length) { moved = false; startX = e.clientX; startY = e.clientY; } else moved = true;
+        if (Object.keys(pts).length > 1) return;
+        pts[e.pointerId] = at(e);
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+        grip = hold();
+      });
+      cv.addEventListener('pointermove', function (e) {
+        if (!pts[e.pointerId]) return;
+        pts[e.pointerId] = at(e);
+        if (!moved) {
+          if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 8) return;
+          moved = true;
+          cv.style.cursor = 'grabbing';
+        }
+        var h = hold();
+        if (!h || !grip) return;
+        edPvSet(grip.d > 10 && h.d > 0 ? grip.k * h.d / grip.d : ED.pvMap.k, grip.wx, grip.wy, h.x, h.y, cv);
+      });
+      var end = function (e) {
+        if (!pts[e.pointerId]) return;
+        delete pts[e.pointerId];
+        grip = hold();
+        cv.style.cursor = '';
+      };
+      cv.addEventListener('pointerup', end);
+      cv.addEventListener('pointercancel', end);
+      cv.onclick = function (e) { if (!moved) edPvClick(e); };
     }
     // the job against the machine's travel ($130-$132), from the current work zero
     function edTravel() {

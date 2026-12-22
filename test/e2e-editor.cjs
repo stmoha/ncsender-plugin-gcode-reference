@@ -407,6 +407,43 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await p.waitForTimeout(400);
   const ink = await p.evaluate(() => { const c = document.getElementById('gex-pvcv'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
   check('preview draws the moves', ink > 200, ink);
+  // zoom and pan, on a 100 x 50 outline with a 0.5 mm square in it
+  const M = () => p.evaluate(() => { const c = document.getElementById('gex-pvcv').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height, fit: document.getElementById('gex-pvfit').style.visibility === 'hidden' }; });
+  const shot = () => p.evaluate(() => document.getElementById('gex-pvcv').toDataURL());
+  await cm('cm.setValue(a);', ['G21 G90', 'G0 X0 Y0', 'G1 X100 F900', 'G1 Y50', 'G1 X0', 'G1 Y0', 'G0 X40 Y20', 'G1 X40.5', 'G1 Y20.5', 'G1 X40', 'G1 Y20'].join('\n')); await p.waitForTimeout(700);
+  let m = await M(); const whole = await shot();
+  // where job point (x, y) is when the whole 100 x 50 job shows
+  const k0 = Math.min((m.w - 28) / 100, (m.h - 28) / 50), sx = x => m.x + m.w / 2 + (x - 50) * k0, sy = y => m.y + m.h / 2 - (y - 25) * k0;
+  check('preview: starts on the whole job', m.fit);
+  // browsers report the wheel's position in whole pixels, so point at one
+  const zx = Math.round(sx(40.25)), zy = Math.round(sy(20.25)), jx = 50 + (zx - m.x - m.w / 2) / k0, jy = 25 - (zy - m.y - m.h / 2) / k0;
+  await p.mouse.move(zx, zy);
+  for (let i = 0; i < 14; i++) await p.mouse.wheel(0, -120);
+  await p.waitForTimeout(150);
+  check('preview: the wheel zooms in and Fit appears', !(await M()).fit && (await shot()) !== whole);
+  // the pocket's right side (line 9) is now well to the right of the pointer: tap it
+  const kz = k0 * Math.exp(14 * 0.24);
+  await p.mouse.click(zx + (40.5 - jx) * kz, zy - (20.25 - jy) * kz); await p.waitForTimeout(150);
+  check('preview: it zooms at the pointer, and a tap picks the move there', (await cm('return cm.getCursor().line;')) === 8, await cm('return cm.getCursor().line;'));
+  let before = await shot();
+  await p.mouse.move(m.x + m.w / 2, m.y + m.h / 2); await p.mouse.down(); await p.mouse.move(m.x + m.w / 2 + 90, m.y + m.h / 2 + 30, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(150);
+  check('preview: dragging moves the map, not the cursor', (await shot()) !== before && (await cm('return cm.getCursor().line;')) === 8);
+  before = await shot();
+  await cm('cm.setCursor({ line: 3, ch: 0 });'); await p.waitForTimeout(150);
+  check('preview: zoomed in, a line out of sight is brought in', (await shot()) !== before && !(await M()).fit);
+  await p.click('#gex-pvfit'); await cm('cm.setCursor({ line: 0, ch: 0 });'); await p.waitForTimeout(150);
+  check('preview: Fit shows the whole job again', (await M()).fit && (await shot()) === whole);
+  // two fingers
+  const cdp = await p.context().newCDPSession(p);
+  const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const mx = m.x + m.w / 2, my = m.y + m.h / 2;
+  const pinch = async (a, z) => { await T('touchStart', [[mx - a, my]]); await T('touchStart', [[mx - a, my], [mx + a, my]]);
+    for (let i = 1; i <= 6; i++) { const d = a + (z - a) * i / 6; await T('touchMove', [[mx - d, my], [mx + d, my]]); } await T('touchEnd', []); await p.waitForTimeout(150); };
+  await pinch(30, 120);
+  check('preview: spreading two fingers zooms in', !(await M()).fit && (await shot()) !== whole && (await cm('return cm.getCursor().line;')) === 0);
+  await pinch(150, 20);
+  check('preview: pinching out stops at the whole job', (await M()).fit && (await shot()) === whole);
+  await cm('cm.undo();'); await p.waitForTimeout(600);
   check('travel check: fits from the current work zero', /fits the machine/.test(await p.textContent('#gex-travel')), await p.textContent('#gex-travel'));
   wco = '-5,-300,-20';
   await p.evaluate(() => new Promise(r => setTimeout(r, 5200)));
