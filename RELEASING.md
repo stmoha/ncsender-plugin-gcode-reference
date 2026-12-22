@@ -69,8 +69,9 @@ bug or feature. Claude:
 
 ## Discord
 Every published release is posted to the plugin's channel on the ncSender
-Discord: its own notes (everything above the "Also new since" roll-up), up
-to four of its screenshots, and how to update. It goes through a webhook
+Discord as a short announcement: one line per `###` heading above the "Also
+new since" roll-up, the first screenshot, a link to the full notes on GitHub,
+and how to update. So write headings that make sense on their own. It goes through a webhook
 siganberg set up for the channel.
 - **The webhook lives only in the repository secret `DISCORD_WEBHOOK_URL`**
   (Settings → Secrets and variables → Actions). It is a password for posting

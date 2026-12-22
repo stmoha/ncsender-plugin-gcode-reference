@@ -77,8 +77,10 @@ commands: README › Development.
 - Discord:
   - The webhook is the Actions secret `DISCORD_WEBHOOK_URL`. Never write it into
     the repo, which is public.
-  - The post uses the notes above `## Also new since`, with up to four `<img>`
-    screenshots as a gallery (`.github/scripts/announce-discord.sh`; set
+  - The post is short (Stefan's choice, Dec 2026) and links to the GitHub
+    release for the details: the `###` headings above `## Also new since`, one
+    line each, and the first `<img>` screenshot. Write headings that make sense
+    on their own, and put the best landscape screenshot first (`.github/scripts/announce-discord.sh`; set
     `DRY_RUN=1` to print the post instead of sending it).
   - To re-post: `gh api -X POST repos/stmoha/ncsender-plugin-gcode-reference/actions/workflows/announce-discord.yml/dispatches -f ref=main -f 'inputs[tag]=vX.Y.Z'`.
 - Registry (`siganberg/ncSender.plugins-registry`), as of Dec 2026: a bot there
