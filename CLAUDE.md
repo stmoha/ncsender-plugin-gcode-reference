@@ -166,6 +166,8 @@ committed. Never edit them; rebuild after every source change.
     `build.mjs`); joined, they are the same text. `test/commands.mjs` fails if a
     generated file goes over half the bot's limit. Anything new that the build
     embeds has to be written the same way.
+    It worked: the bot approved 2.3.2 by itself 27 minutes after the release
+    (`"by": "bot"` in `approved.json`).
 - `build/dialog-core.html` is the whole dialog. Key functions:
   - Reference: `renderChips` (category column), `supportFor`/`renderSupport`.
   - G-code tab: `renderExplain`, `renderExplainOutput`, `loadGcodeFile`.
