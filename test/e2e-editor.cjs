@@ -126,10 +126,74 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
 
   // ---- View mode first, then Edit ----
   await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(500);
-  check('View mode has an Edit button', await p.locator('#gref-editbtn').isVisible());
-  await p.click('#gref-editbtn');
   await p.waitForSelector('#gex-slot .CodeMirror', { timeout: 5000 });
   await p.waitForTimeout(600);
+  const pick = async id => { await p.click('#gex-savebtn'); await p.click('#gex-' + id); };
+  const ui = () => p.evaluate(() => { const o = {}, sb = document.getElementById('gex-savebtn');
+    // what the Save menu offers; the button itself is off when nothing is
+    if (!sb.disabled) sb.click();
+    for (const id of ['save', 'saveas', 'commit']) { const b = document.getElementById('gex-' + id); o[id] = sb.disabled || !b || b.disabled ? 'disabled' : 'on'; }
+    if (!sb.disabled) sb.click();
+    for (const id of ['toolsbtn', 'insbtn', 'keysbtn', 'findbtn', 'run']) {
+    const b = document.getElementById('gex-' + id); o[id] = b.disabled ? 'disabled' : b.classList.contains('gex-off') ? 'grey' : 'on'; }
+    o.view = document.getElementById('gex-view').classList.contains('on'); o.edit = document.getElementById('gex-editon').classList.contains('on'); return o; });
+  const boxes = () => p.evaluate(() => ['gref-leftpane', 'gex-slot', 'gex-pv', 'gref-exout', 'gex-bar1', 'gex-bar2', 'gex-savebtn'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }).join(' | '));
+  let u = await ui();
+  check('opens in View, in the same layout, with the editing tools grey', u.view && !u.edit && u.toolsbtn === 'grey' && u.insbtn === 'grey' && u.keysbtn === 'grey' && u.findbtn === 'on', u);
+  const outline = () => p.evaluate(() => [...document.querySelectorAll('.gex-seg .on')].map(b => { const c = getComputedStyle(b), r = b.getBoundingClientRect();
+    return ['Top', 'Right', 'Bottom', 'Left'].every(s => c['border' + s + 'Width'] === '1px' && c['border' + s + 'Color'] === c.borderTopColor) &&
+      document.elementFromPoint(r.right - 0.5, r.y + r.height / 2) === b && document.elementFromPoint(r.left + 0.5, r.y + r.height / 2) === b; }));
+  check('the chosen button of each pair is outlined on all four sides', JSON.stringify(await outline()) === '[true,true]', await outline());
+  check('grey tools look grey', (await p.evaluate(() => getComputedStyle(document.getElementById('gex-toolsbtn')).opacity)) === '0.45');
+  check('one Save button sits at the lower right of the code', await p.evaluate(() => { const c = document.getElementById('gex-savebtn').getBoundingClientRect(), s = document.getElementById('gex-slot').getBoundingClientRect(); return c.top >= s.bottom && s.right - c.right < 20; }));
+  check('Save, Save as and Commit are off until something changes', u.save === 'disabled' && u.saveas === 'disabled' && u.commit === 'disabled', u);
+  const vBoxes = await boxes();
+  await p.screenshot({ path: path.join(OUT, 'editor-view.png') });
+  // trying to change something in View asks first
+  const vText = await cmv();
+  const asks = () => p.locator('#gex-doedit').isVisible();
+  for (const k of ['x', 'Space', 'Backspace', 'Delete', 'Enter', 'Control+v', 'Control+x', 'Control+/', 'Control+d', 'Alt+ArrowDown']) {
+    await cm('cm.focus(); cm.setCursor({ line: 1, ch: 3 });');
+    await p.keyboard.press(k); await p.waitForTimeout(40);
+    check('View: ' + k + ' asks to turn on editing', await asks() && (await cmv()) === vText && (await ui()).view);
+    await p.click('#gex-modal button:has-text("Stay in View")');
+  }
+  await cm('cm.focus(); cm.setCursor({ line: 1, ch: 3 });');
+  for (const k of ['ArrowDown', 'ArrowRight', 'PageDown', 'Home', 'Control+c', 'Control+a']) await p.keyboard.press(k);
+  check('View: moving, selecting and copying don\u2019t ask', !(await asks()) && (await ui()).view);
+  await p.fill('#gex-goto', '3-5'); await p.press('#gex-goto', 'Enter');
+  check('Go to selects a range of lines', JSON.stringify(await cm('return [cm.getCursor("from").line, cm.getCursor("to").line];')) === '[2,4]');
+  await p.click('.gex-ptab:has-text("Problems")'); await p.click('.gex-fix'); await p.waitForTimeout(50);
+  check('View: a quick fix asks too', await asks() && (await cmv()) === vText);
+  await p.click('#gex-modal button:has-text("Stay in View")');
+  await p.click('.gex-ptab:has-text("Definitions")');
+  await p.click('#gex-toolsbtn'); await p.waitForTimeout(50);
+  check('View: a grey tool asks', await asks());
+  await p.click('#gex-doedit'); await p.waitForTimeout(100);
+  u = await ui();
+  check('turning editing on carries on with the tool', u.edit && !u.view && await p.locator('#gex-menu').isVisible(), u);
+  await p.keyboard.press('Escape');
+  check('nothing moves between View and Edit', (await boxes()) === vBoxes, [vBoxes, await boxes()]);
+  check('editing on, nothing changed yet: Save, Save as and Commit still off', u.save === 'disabled' && u.saveas === 'disabled' && u.commit === 'disabled', u);
+  // unsaved edits can still be saved from View, and survive the switch
+  await cm('cm.replaceRange("(t)", { line: 2, ch: 3 });'); u = await ui();
+  check('a change turns them on', u.save === 'on' && u.saveas === 'on' && u.commit === 'on', u);
+  await p.click('#gex-savebtn');
+  const mn = await p.evaluate(() => { const m = document.getElementById('gex-menu').getBoundingClientRect(), b = document.getElementById('gex-savebtn').getBoundingClientRect();
+    return { items: [...document.querySelectorAll('#gex-menu b')].map(x => x.textContent), above: m.bottom <= b.top && m.top > 0, right: Math.abs(m.right - b.right) < 2 }; });
+  check('Save opens a menu above it: Save, Save as, Commit to job', JSON.stringify(mn.items) === '["Save","Save as\u2026","Commit to job"]' && mn.above && mn.right, mn);
+  await p.screenshot({ path: path.join(OUT, 'editor-savemenu.png') });
+  await p.keyboard.press('Escape');
+  check('Escape closes the Save menu', !(await p.locator('#gex-menu').isVisible()) && await p.locator('#gref-root').isVisible());
+  await p.click('#gex-view'); u = await ui();
+  check('back in View the edit is kept and can be saved', u.view && u.save === 'on' && /G54\(t\)/.test(await cmv()), u);
+  await p.click('#gex-editon'); await cm('cm.undo(); cm.setCursor({ line: 0, ch: 0 });'); u = await ui();
+  check('undoing it turns them off again', u.save === 'disabled' && u.commit === 'disabled', u);
+  // the Explorer numbers lines as ncSender's copy does, which has one more line here
+  await cm('cm.setCursor({ line: 9, ch: 0 });'); await p.waitForTimeout(150);
+  check('the Explorer button uses the running copy\u2019s line number', /grefOpenInNavigator\(10\)/.test(await p.innerHTML('#gref-exout')));
+  await p.evaluate(() => { grefSwitchTab('reference'); grefExplainLineNum('11'); }); await p.waitForTimeout(200);
+  check('and the Explorer\u2019s line 11 is line 10 of the original', (await cm('return cm.getCursor().line;')) === 9, await cm('return cm.getCursor().line;'));
   const opened = await cmv();
   check('edits the original file, not the copy another plugin changed', opened === RAW.replace(/\r\n/g, '\n'), opened.slice(0, 80));
   check('says another plugin changed the running copy', /Another plugin changed/.test(await p.textContent('#gex-note')));
@@ -198,7 +262,7 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
 
   // ---- Save: backup, then the file (same line endings), then load ----
   posts.length = 0;
-  await p.click('#gex-save'); await p.waitForTimeout(200);
+  await pick('save'); await p.waitForTimeout(200);
   check('Save shows what changed first', /Save over fixture\.nc/.test(await p.textContent('#gex-modal')) && /P0\.5/.test(await p.textContent('#gex-modal')));
   await p.click('#gex-dosave'); await p.waitForTimeout(600);
   const urls = posts.map(x => x.url + (x.body.path ? ':' + x.body.path.replace(/\d{8}-\d{6}-\d{3}/, 'STAMP') : ''));
@@ -214,21 +278,21 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   files['jobs/fixture.nc'] = files['jobs/fixture.nc'].replace('M30', 'M30 (changed elsewhere)');
   await cm('cm.replaceRange("(note)\\n", { line: 0, ch: 0 });');
   posts.length = 0;
-  await p.click('#gex-save'); await p.click('#gex-dosave'); await p.waitForTimeout(400);
+  await pick('save'); await p.click('#gex-dosave'); await p.waitForTimeout(400);
   check('warns when the file changed on ncSender meanwhile', /changed on ncSender/.test(await p.textContent('#gex-modal')) && posts.length === 0, posts);
   await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   check('Escape closes the box, not the dialog', !(await p.locator('#gex-modal').isVisible()) && await p.locator('#gref-root').isVisible());
 
   // ---- Commit to job ----
   posts.length = 0;
-  await p.click('#gex-commit'); await p.click('#gex-docommit'); await p.waitForTimeout(400);
+  await pick('commit'); await p.click('#gex-docommit'); await p.waitForTimeout(400);
   const lt = posts.find(x => x.url === '/api/gcode-files/load-temp');
   check('Commit loads the text as the job, file untouched', lt && lt.body.sourceFile === 'jobs/fixture.nc' && lt.body.filename === 'fixture.nc' &&
     /^\(note\)\r\n/.test(lt.body.content) && !posts.some(x => x.url.endsWith('/file/save')), posts);
 
   // ---- Save as ----
   posts.length = 0;
-  await p.click('#gex-saveas'); await p.waitForTimeout(400);
+  await pick('saveas'); await p.waitForTimeout(400);
   check('Save as lists ncSender\u2019s folders', await p.locator('.gex-fold').count() === 2);
   const nh = await p.evaluate(() => document.getElementById('gex-saname').getBoundingClientRect().height);
   check('Save as: the file name box is one line high', nh < 48, nh);
@@ -244,12 +308,13 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await cm('cm.replaceRange("(x)\\n", { line: 0, ch: 0 });'); await p.waitForTimeout(100);
   check('Run from line off while there are edits ncSender doesn\u2019t have', await p.locator('#gex-run').isDisabled());
   await cm('cm.undo();'); await p.waitForTimeout(100);
+  check('a file just saved: Save, Save as and Commit are off again', (u = await ui()).save === 'disabled' && u.saveas === 'disabled' && u.commit === 'disabled', u);
 
   // ---- History: Compare and Restore ----
   // save twice more so there are versions
   for (const tag of ['(v3)', '(v4)']) {
     await cm('cm.replaceRange(a + "\\n", { line: 0, ch: 0 });', tag);
-    await p.click('#gex-save'); await p.click('#gex-dosave'); await p.waitForTimeout(500);
+    await pick('save'); await p.click('#gex-dosave'); await p.waitForTimeout(500);
   }
   await p.click('.gex-ptab:has-text("History")'); await p.waitForTimeout(400);
   check('History lists earlier saves', await p.locator('#gex-pbody .gex-vrow').count() === 2, await p.locator('#gex-pbody .gex-vrow').count());
@@ -295,7 +360,7 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await p.keyboard.press('Escape');
   check('Escape closes the tool box', !(await p.locator('#gex-modal').isVisible()));
   await cm('cm.undo(); cm.undo(); cm.undo(); cm.undo(); cm.undo(); cm.undo();');
-  await p.click('.gex-seg button:has-text("Edit")'); // no-op
+  await p.click('#gex-editon'); // no-op
   await p.evaluate(() => grefEdReload(true)); await p.waitForTimeout(700);
 
   // ---- a tool's list scrolls through every change ----
@@ -355,6 +420,43 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   await p.waitForTimeout(400);
   const ink = await p.evaluate(() => { const c = document.getElementById('gex-pvcv'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
   check('preview draws the moves', ink > 200, ink);
+  // zoom and pan, on a 100 x 50 outline with a 0.5 mm square in it
+  const M = () => p.evaluate(() => { const c = document.getElementById('gex-pvcv').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height, fit: document.getElementById('gex-pvfit').style.visibility === 'hidden' }; });
+  const shot = () => p.evaluate(() => document.getElementById('gex-pvcv').toDataURL());
+  await cm('cm.setValue(a);', ['G21 G90', 'G0 X0 Y0', 'G1 X100 F900', 'G1 Y50', 'G1 X0', 'G1 Y0', 'G0 X40 Y20', 'G1 X40.5', 'G1 Y20.5', 'G1 X40', 'G1 Y20'].join('\n')); await p.waitForTimeout(700);
+  let m = await M(); const whole = await shot();
+  // where job point (x, y) is when the whole 100 x 50 job shows
+  const k0 = Math.min((m.w - 28) / 100, (m.h - 28) / 50), sx = x => m.x + m.w / 2 + (x - 50) * k0, sy = y => m.y + m.h / 2 - (y - 25) * k0;
+  check('preview: starts on the whole job', m.fit);
+  // browsers report the wheel's position in whole pixels, so point at one
+  const zx = Math.round(sx(40.25)), zy = Math.round(sy(20.25)), jx = 50 + (zx - m.x - m.w / 2) / k0, jy = 25 - (zy - m.y - m.h / 2) / k0;
+  await p.mouse.move(zx, zy);
+  for (let i = 0; i < 14; i++) await p.mouse.wheel(0, -120);
+  await p.waitForTimeout(150);
+  check('preview: the wheel zooms in and Fit appears', !(await M()).fit && (await shot()) !== whole);
+  // the pocket's right side (line 9) is now well to the right of the pointer: tap it
+  const kz = k0 * Math.exp(14 * 0.24);
+  await p.mouse.click(zx + (40.5 - jx) * kz, zy - (20.25 - jy) * kz); await p.waitForTimeout(150);
+  check('preview: it zooms at the pointer, and a tap picks the move there', (await cm('return cm.getCursor().line;')) === 8, await cm('return cm.getCursor().line;'));
+  let before = await shot();
+  await p.mouse.move(m.x + m.w / 2, m.y + m.h / 2); await p.mouse.down(); await p.mouse.move(m.x + m.w / 2 + 90, m.y + m.h / 2 + 30, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(150);
+  check('preview: dragging moves the map, not the cursor', (await shot()) !== before && (await cm('return cm.getCursor().line;')) === 8);
+  before = await shot();
+  await cm('cm.setCursor({ line: 3, ch: 0 });'); await p.waitForTimeout(150);
+  check('preview: zoomed in, a line out of sight is brought in', (await shot()) !== before && !(await M()).fit);
+  await p.click('#gex-pvfit'); await cm('cm.setCursor({ line: 0, ch: 0 });'); await p.waitForTimeout(150);
+  check('preview: Fit shows the whole job again', (await M()).fit && (await shot()) === whole);
+  // two fingers
+  const cdp = await p.context().newCDPSession(p);
+  const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const mx = m.x + m.w / 2, my = m.y + m.h / 2;
+  const pinch = async (a, z) => { await T('touchStart', [[mx - a, my]]); await T('touchStart', [[mx - a, my], [mx + a, my]]);
+    for (let i = 1; i <= 6; i++) { const d = a + (z - a) * i / 6; await T('touchMove', [[mx - d, my], [mx + d, my]]); } await T('touchEnd', []); await p.waitForTimeout(150); };
+  await pinch(30, 120);
+  check('preview: spreading two fingers zooms in', !(await M()).fit && (await shot()) !== whole && (await cm('return cm.getCursor().line;')) === 0);
+  await pinch(150, 20);
+  check('preview: pinching out stops at the whole job', (await M()).fit && (await shot()) === whole);
+  await cm('cm.undo();'); await p.waitForTimeout(600);
   check('travel check: fits from the current work zero', /fits the machine/.test(await p.textContent('#gex-travel')), await p.textContent('#gex-travel'));
   wco = '-5,-300,-20';
   await p.evaluate(() => new Promise(r => setTimeout(r, 5200)));
@@ -370,15 +472,32 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   job.status = 'running';
   await p.waitForTimeout(3000);
   const lock = await p.evaluate(() => ({ ro: document.querySelector('#gex-slot .CodeMirror').CodeMirror.getOption('readOnly'),
-    note: document.getElementById('gex-note').textContent, commit: document.getElementById('gex-commit').disabled }));
+    note: document.getElementById('gex-note').textContent, commit: document.getElementById('gex-savebtn').disabled }));
   check('locked while a job runs', lock.ro === true && /job is running/.test(lock.note) && lock.commit, lock);
   job.status = 'completed';
   await p.waitForTimeout(3000);
   check('unlocked when it ends', (await cm('return cm.getOption("readOnly");')) === false);
 
+  // ---- ncSender loads another file: shown in View; the same name re-posted: refreshed on reopen ----
+  const was = Object.assign({}, job);
+  Object.assign(job, { filename: 'other.nc', sourceFile: 'other.nc', isTemporary: false });
+  await p.waitForTimeout(3200);
+  check('another file loaded in ncSender opens in View', (await p.textContent('#gex-name')).startsWith('other.nc') && (await ui()).view, await ui());
+  files['other.nc'] = 'G20\nM30\n';
+  await p.evaluate(() => { const r = document.getElementById('gref-root'), f = r.cloneNode(false), par = r.parentNode; par.appendChild(f); window.__gcodeExplorer.adopt(f, {}); });
+  await p.waitForTimeout(500);
+  check('reopening shows the new contents of a re-posted file', (await cmv()) === 'G20\nM30\n', await cmv());
+  Object.assign(job, was); await p.waitForTimeout(3200);
+  await p.click('#gex-editon');
+
   // ---- portrait ----
   await p.setViewportSize({ width: 1080, height: 1920 }); await p.waitForTimeout(300);
   const pl = await p.evaluate(() => { const l = document.getElementById('gref-leftpane').getBoundingClientRect(), r = document.getElementById('gex-ptabs').getBoundingClientRect(); return { ly: l.y, lh: l.height, ry: r.y }; });
+  const slotH = () => p.evaluate(() => document.getElementById('gex-slot').getBoundingClientRect().height);
+  await cm('cm.setCursor({ line: 0, ch: 0 });'); const h0 = await slotH();
+  await cm('cm.replaceRange("(a longer status)\\n", { line: 0, ch: 0 }); cm.execCommand("selectAll");'); await p.waitForTimeout(700);
+  check('portrait: a longer status never changes the code panel\u2019s height', (await slotH()) === h0, [h0, await slotH()]);
+  await cm('cm.undo();'); await p.waitForTimeout(600);
   check('portrait: editor above the definitions', pl.ry > pl.ly + pl.lh - 2 && pl.lh > 800, pl);
   await p.screenshot({ path: path.join(OUT, 'editor-portrait.png') });
 
@@ -399,12 +518,10 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
 
   // ---- back to View ----
   await p.evaluate(() => grefSetSrc('file'));
-  await p.click('.gex-seg button:has-text("View")'); await p.waitForTimeout(300);
-  check('View mode is back', await p.locator('#gref-filelist').count() === 1 && await p.locator('#gex-slot').count() === 0);
+  await p.click('#gex-view'); await p.waitForTimeout(800);
+  check('View again: same editor, read-only', (await cm('return cm.getOption("readOnly");')) === true && await p.locator('#gex-slot .CodeMirror').count() === 1);
 
   // ---- Run from line hands over to the Explorer's check; nothing starts by itself ----
-  await p.click('.gex-seg button:has-text("Edit")').catch(() => {});
-  await p.click('#gref-editbtn').catch(() => {}); await p.waitForTimeout(800);
   await cm('cm.setCursor({ line: 10, ch: 0 });');
   check('Run from line names the cursor line', /Run from line 11/.test(await p.textContent('#gex-run')) && !(await p.locator('#gex-run').isDisabled()));
   await p.click('#gex-run');

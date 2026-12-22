@@ -4,8 +4,9 @@ An ncSender plugin (`com.cncdocs.gcode-reference`, called "G-code & grblHAL
 Reference" before 2.0.0) made with Stefan (GitHub `stmoha`). It has five tabs:
 - **Reference:** G/M codes, `$` commands and numbered settings for grblHAL,
   Grbl 1.1 and FluidNC.
-- **G-code Editor:** View explains the loaded file or the scratch pad line by
-  line; Edit is a CodeMirror 5 editor with tools, save and commit (2.3.0).
+- **G-code Editor:** a CodeMirror 5 editor on the loaded file or the scratch pad,
+  with definitions, preview, tools, save and commit. View and Edit are one
+  layout (2.3.1); View only makes it read-only.
 - **Explorer:** a 2D toolpath map with line checks and jogging. It was merged in
   from the retired G-code Navigator plugin at 2.0.0.
 - **NC Manual** and **Settings.**
@@ -76,8 +77,10 @@ commands: README › Development.
 - Discord:
   - The webhook is the Actions secret `DISCORD_WEBHOOK_URL`. Never write it into
     the repo, which is public.
-  - The post uses the notes above `## Also new since`, with up to four `<img>`
-    screenshots as a gallery (`.github/scripts/announce-discord.sh`; set
+  - The post is short (Stefan's choice, Dec 2026) and links to the GitHub
+    release for the details: the `###` headings above `## Also new since`, one
+    line each, and the first `<img>` screenshot. Write headings that make sense
+    on their own, and put the best landscape screenshot first (`.github/scripts/announce-discord.sh`; set
     `DRY_RUN=1` to print the post instead of sending it).
   - To re-post: `gh api -X POST repos/stmoha/ncsender-plugin-gcode-reference/actions/workflows/announce-discord.yml/dispatches -f ref=main -f 'inputs[tag]=vX.Y.Z'`.
 - Registry (`siganberg/ncSender.plugins-registry`), as of Dec 2026: a bot there
@@ -157,7 +160,7 @@ committed. Never edit them; rebuild after every source change.
   - **The generated files must read as ordinary code.** The registry's bot holds
     a release for a person when a script is over 20,000 characters and averages
     more than 500 characters a line (`is_minified` in its `bot/plugin_files.py`);
-    2.2.0 to 2.3.0 were all held for `commands.js` alone. Since 2.3.1 the build
+    2.2.0 to 2.3.1 were all held for `commands.js` alone. Since 2.3.2 the build
     writes the database indented and the dialog template and the two Explorer
     strings as short pieces (`pieces` / `asPieces`, "readable output" in
     `build.mjs`); joined, they are the same text. `test/commands.mjs` fails if a
@@ -172,21 +175,29 @@ committed. Never edit them; rebuild after every source change.
     machine.
   - Controller: `loadMachineSettings`. Shortcut setting: `initShortcut`.
   - One live instance: `rescue`/`adopt`, near the end.
-- `build/editor.js` is the G-code Editor's Edit mode, pasted by the build into
+- `build/editor.js` is the G-code Editor, pasted by the build into
   dialog-core's script at `/*__EDITOR_JS__*/`, so it shares `state`,
   `renderExplainOutput`, `modalAt` and friends. Everything is `ED.*` / `ed*`.
   - CodeMirror 5.65.21 lives unchanged in `vendor/codemirror/` (the registry
     bot approves files identical to npm). It is fetched through
-    `/api/plugins/<id>/icon?file=vendor/...` on first Edit and run as script
+    `/api/plugins/<id>/icon?file=vendor/...` when the tab first opens and run as script
     text with `define`/`exports` hidden.
   - It edits the file from `job.sourceFile` (`/api/gcode-files/file`), never
     `current/download`, which other plugins may have changed on load.
+  - `ED.edit[src]` is View/Edit (a file opens in View, the scratch pad in Edit).
+    Anything that changes the text must go through `edNeed`, which asks to turn
+    editing on; `edButtons` greys and disables the buttons.
+  - Switching View/Edit must not move or resize anything (`e2e-editor` checks).
+  - `edFromJob`/`edToJob` translate line numbers between the editor's original
+    and the copy ncSender runs, which the Explorer shows.
+  - If CodeMirror can't load, `ED.on` goes off and `renderExplain` draws the old
+    read-only list. Suites whose mock has no `vendor/` files test that list.
   - Save keeps the old version in `.gcode-explorer/history/<path>/` (dot folders
     are hidden from ncSender's file list), last 10, with `index.json`.
   - Snippets are in the plugin settings (`snippets`); ncSender stores those
     whole, so always write through `pluginSettingsSave` (read, merge, PUT).
   - Run from line is on only when the editor text equals what ncSender runs
-    (`ED.file.jobText`); it hands over to the Explorer's start-from-line check.
+    (`edMatchesJob`, against `ED.file.jobCopy`); it hands over to the Explorer's start-from-line check.
 - Full screen: `applyTabWidth` adds `gex-full` to ncSender's dialog container,
   which hides ncSender's title bar for ours (`.gref-brandbar`, `grefClose`
   presses ncSender's hidden ✕ so `rescue` runs). `rescue` removes the class.
@@ -267,7 +278,7 @@ committed. Never edit them; rebuild after every source change.
 
 ## Open items
 - **Database check, each update:** compare the database with ncSender's source,
-  every plugin repo in the registry and grblHAL core. Last done for 2.3.1
+  every plugin repo in the registry and grblHAL core. Last done for 2.3.2
   (21 Dec 2026, the weekly run) against ncSender v2.0.268 (`main` at bbf5b3d),
   the 31 other registry plugins as of that day (RapidChangeATC Air is the new
   one), grblHAL build 20261215 (core bf39ad2, `Plugins_spindle` 0b6b8de, both
@@ -320,5 +331,9 @@ committed. Never edit them; rebuild after every source change.
   - The two older tasks of the same name are switched off: fresh-session runs
     can't be given the repo from here, so they could check but not push.
   - Keep the "Last done" record above current; the next run starts from it.
+  - Other sessions release from this repo too (2.2.2 to 2.3.1 came from one on
+    21 and 22 Dec 2026, while a 2.3.1 candidate was waiting here). Before
+    merging, fetch and check `main` and the latest release again: if the version
+    is taken, merge `main` into the branch and take the next number.
 - Asked of Francis (siganberg) for the plugin API: right-click actions on
   G-code lines (GitHub Discussion #73 on siganberg/ncSender).

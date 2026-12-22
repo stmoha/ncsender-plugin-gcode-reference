@@ -44,6 +44,10 @@ const server = http.createServer((req, res) => {
   if (req.url === '/api/gcode-job/status') return j({ currentFile: 'fixture-labels.nc' });
   if (req.url === '/api/server-state') return j({ machineState: { WPos: '0,0,5', status: 'Idle' } });
   if (req.url === '/api/gcode-job/analyze-line') return j({ lineNumber: 5, state: { units: 'G21' }, resumeSequence: ['G53 G0 Z-5'], warnings: [] });
+  if (req.url.startsWith('/api/plugins/com.cncdocs.gcode-reference/icon')) {
+    const f = new URL(req.url, 'http://x').searchParams.get('file') || 'icon.png';
+    res.writeHead(200); return res.end(fs.readFileSync(path.join(REPO, f)));
+  }
   if (req.url.startsWith('/api/')) return j({}, 404);
   res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(HOST);
 });
@@ -60,12 +64,12 @@ const server = http.createServer((req, res) => {
   await p.waitForTimeout(500);
   await p.evaluate(() => grefSwitchTab('explain')); await p.evaluate(() => grefSetSrc('file'));
   await p.waitForTimeout(DELAY + 1200);
-  const name = await p.evaluate(() => document.getElementById('gref-filename').textContent);
+  const name = await p.evaluate(() => document.getElementById('gex-name').textContent);
   const ok = name === 'fixture-labels.nc' && errors.length === 0;
   console.log((ok ? 'PASS' : 'FAIL') + ' file name shown with download delay ' + DELAY + 'ms: ' + name, errors.join(' '));
   // reload keeps the name too
-  await p.evaluate(() => grefReloadFile()); await p.waitForTimeout(DELAY + 1200);
-  const name2 = await p.evaluate(() => document.getElementById('gref-filename').textContent);
+  await p.evaluate(() => grefEdReload(true)); await p.waitForTimeout(DELAY + 1200);
+  const name2 = await p.evaluate(() => document.getElementById('gex-name').textContent);
   const ok2 = name2 === 'fixture-labels.nc';
   console.log((ok2 ? 'PASS' : 'FAIL') + ' after reload: ' + name2);
   console.log(ok && ok2 ? 'ALL PASSED' : 'FAILED');

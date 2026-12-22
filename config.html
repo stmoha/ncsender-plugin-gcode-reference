@@ -9642,7 +9642,7 @@
   .plugin-dialog-container.gex-full .gref { width: auto !important; max-width: none !important; height: auto !important;
     flex: 1 1 auto; min-height: 0; }
 
-  /* --- G-code Editor (Edit mode; build/editor.js) --- */
+  /* --- G-code Editor (build/editor.js) --- */
   .gex-edit { position: relative; }
   .gex-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px;
     border-bottom: 1px solid var(--color-border, #333a45); font-size: 0.8rem; }
@@ -9651,8 +9651,22 @@
   .gref .gcfg-btn.gex-b.on, .gref .gcfg-btn.gex-tog.on { background: rgba(16,185,129,0.16) !important;
     border-color: var(--color-accent, #10b981) !important; color: var(--color-accent, #10b981) !important; }
   .gex-seg { display: inline-flex; }
-  .gex-seg .gcfg-btn.gex-b:first-child { border-radius: 6px 0 0 6px !important; border-right: none !important; }
-  .gex-seg .gcfg-btn.gex-b:last-child { border-radius: 0 6px 6px 0 !important; cursor: default; }
+  /* the two share one line: they overlap by it, with the chosen one on top so its outline is whole */
+  .gex-seg .gcfg-btn.gex-b { position: relative; }
+  .gex-seg .gcfg-btn.gex-b.on { z-index: 1; }
+  .gex-seg .gcfg-btn.gex-b:first-child { border-radius: 6px 0 0 6px !important; }
+  .gex-seg .gcfg-btn.gex-b + .gcfg-btn.gex-b { margin-left: -1px !important; }
+  .gex-seg .gcfg-btn.gex-b:last-child { border-radius: 0 6px 6px 0 !important; }
+  .gref .gcfg-btn.gex-b.gex-off { opacity: 0.45 !important; }
+  .gref .gcfg-btn.gex-b.gex-flat:not(.on) { background: transparent !important; border-color: transparent !important; }
+  .gref .gcfg-btn.gex-b.gex-flat:not(.on):hover:not(:disabled) { background: var(--color-surface-muted, #232a33) !important; }
+  .gex-seg .gcfg-btn.gex-b:only-child { border-radius: 6px !important; }
+  .gex-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--color-text-secondary, #9aa4b2); opacity: 0.3; flex: none; }
+  .gex-grow { flex: 1 1 0; }
+  #gex-name { margin-left: 6px; }
+  #gex-reload { padding: 5px 7px !important; }
+  .gex-status input { width: 64px; padding: 2px 6px; font: inherit; text-align: center; background: var(--color-surface, #1a2027);
+    color: var(--color-text-primary, #e8eaed); border: 1px solid var(--color-border, #333a45); border-radius: 4px; }
   .gex-name { font-weight: 600; color: var(--color-text-primary, #e8eaed); min-width: 0; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
   .gex-dim { color: var(--color-text-secondary, #9aa4b2); font-weight: 400; }
@@ -9670,7 +9684,12 @@
   .gex-in:focus { outline: none; border-color: var(--color-accent, #10b981); }
   .gex-fc { font-size: 0.72rem; color: var(--color-text-secondary, #9aa4b2); min-width: 70px; text-align: right; }
   .gex-status { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 4px 10px; font-size: 0.72rem;
-    color: var(--color-text-secondary, #9aa4b2); border-top: 1px solid var(--color-border, #333a45); }
+    color: var(--color-text-secondary, #9aa4b2); }
+  /* one row, always the same height: the status text is cut off before the buttons move */
+  .gex-foot .gex-status { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .gex-foot .gex-status > * > *, .gex-foot .gex-status > label { flex: none; }
+  .gex-foot { display: flex; align-items: center; border-top: 1px solid var(--color-border, #333a45); }
+  .gex-savebar { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; padding: 6px 8px; }
   .gex-status b { color: var(--color-text-primary, #e8eaed); font-weight: 600; }
   .gex-pbcount { text-decoration: none; }
   .gex-keys { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; padding: 6px;
@@ -9717,7 +9736,7 @@
     background: transparent !important; color: var(--color-text-primary, #e8eaed) !important; border: none !important; border-radius: 0 !important; cursor: pointer; }
   .gref .gex-fold.on { background: rgba(16,185,129,0.18) !important; color: var(--color-accent, #10b981) !important; font-weight: 600; }
   .gex-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--color-text-secondary, #9aa4b2); margin-bottom: 6px; }
-  .gex-toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; max-width: 80%;
+  .gex-toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 60; max-width: 80%;
     padding: 8px 14px; border-radius: 8px; background: #10372b; border: 1px solid var(--color-accent, #10b981);
     color: #e8eaed; font-size: 0.82rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
   .gex-toast.bad { background: #3a1a1f; border-color: #f87171; }
@@ -9741,6 +9760,10 @@
     font-size: 0.84rem !important; font-weight: 500; cursor: pointer; }
   .gref .gex-mi:hover { background: var(--color-surface-muted, #232a33) !important; }
   .gref .gex-mi small { margin-left: auto; color: var(--color-text-secondary, #9aa4b2); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.72rem; }
+  .gref .gex-mi:disabled { opacity: .45 !important; cursor: default; background: transparent !important; }
+  .gex-mi2 b { font-weight: 600; } .gex-mi2 span { flex: 1; min-width: 0; }
+  .gex-mi2 kbd { float: right; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.72rem; color: var(--color-text-secondary, #9aa4b2); }
+  .gex-mi2 i { display: block; margin-top: 2px; font-style: normal; font-weight: 400; font-size: 0.74rem; line-height: 1.35; color: var(--color-text-secondary, #9aa4b2); }
   .gref .gex-mi.gex-mlink { color: var(--color-accent, #10b981) !important; }
   .gex-vrow { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--color-border, #333a45); font-size: 0.82rem; }
   .gex-vrow > div { flex: 1; min-width: 0; } .gex-vrow small { display: block; color: var(--color-text-secondary, #9aa4b2); font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -9761,7 +9784,7 @@
   .gex-pvkey i.rap { border-top: 2px dashed rgba(255,140,0,0.8); } .gex-pvkey i.cur { border-top: 3px solid #fff; }
   .gref .gex-pvtog { background: transparent !important; border: none !important; padding: 4px 6px !important; color: var(--color-accent, #10b981) !important;
     font-size: 0.76rem !important; font-weight: 600; cursor: pointer; border-radius: 4px !important; }
-  .gex-pvcv { flex: 1 1 auto; min-height: 0; width: 100%; display: block; cursor: crosshair; }
+  .gex-pvcv { flex: 1 1 auto; min-height: 0; width: 100%; display: block; cursor: crosshair; touch-action: none; }
   .gex-travel { padding: 4px 10px 6px; font-size: 0.74rem; color: var(--color-text-secondary, #9aa4b2); }
   .gex-tok { color: #10b981; } .gex-tbad { color: #e3b341; font-weight: 600; }
   #gref-root .CodeMirror-foldgutter { width: 14px; }
@@ -19306,7 +19329,7 @@
  "maxResults": 8,
  "showSettingsTab": true
 };
-    var BUILD_ID = '2.3.1-dc35f84f9e3c';
+    var BUILD_ID = '2.3.2-12f474aeeecc';
 
     /* ---------------- one live instance ----------------
        ncSender builds a plugin dialog from scratch every time it opens,
@@ -19403,6 +19426,7 @@
       state.paste.text = DATA.initialExplain;
       state.paste.lines = DATA.initialExplain.split(/\r?\n/);
       state.gsel = { anchor: 0, from: 0, to: state.paste.lines.length - 1 };
+      state.pasteAll = true;
     }
 
     /* ---------------- controller cross-check ----------------
@@ -20166,6 +20190,7 @@
     }
 
     function updateExout() {
+      if (ED.on && ED.cm) { edDefNow(); edSchedule(true); return; }
       var el = document.getElementById('gref-exout');
       if (el) el.innerHTML = renderExplainOutput(state.explainText, exStartLine());
       updateJumpInput();
@@ -20215,14 +20240,15 @@
       state.pendingJump = n;
       render();
       // if the file is already loaded, jump immediately; otherwise
-      // renderExplain consumes pendingJump once the load lands
-      if (state.gfile.status === 'ready') {
+      // renderExplain (or the editor) consumes pendingJump once the load lands
+      if (!ED.on && state.gfile.status === 'ready') {
         state.pendingJump = null;
         window.grefJump(String(n));
       }
     };
 
     window.grefExFocus = function (idx, el) {
+      if (ED.on) edSpot(idx);
       state.gfocus = idx;
       applySelectionHighlights();
       scrollToLine(idx);
@@ -20291,40 +20317,53 @@
       } catch (e) {}
     };
 
-        /* ================= G-code Editor (Edit mode of the G-code Editor tab) =================
+        /* ================= G-code Editor (the G-code Editor tab) =================
        The build pastes this file into dialog-core.html's script (at
        EDITOR_JS), so it shares the dialog's state and helpers: explainLine,
        renderExplainOutput, modalAt, hlGcode's colours, apiBase, esc.
 
-       View mode is the old G-code tab, unchanged: it shows the copy of the
-       file ncSender runs. Edit mode opens CodeMirror 5 on the file as it is
-       on ncSender's disk, because ncSender lets other plugins rewrite a file
-       as it loads (onGcodeProgramLoad); saving that rewritten copy would
-       bake their changes in, and they would run again on the next load.
+       View and Edit are the same screen. View (where a file opens) only makes
+       the editor read-only and greys out the editing buttons; anything that
+       would change the text goes through edNeed, which asks to turn editing on.
+
+       CodeMirror 5 holds the file as it is on ncSender's disk, not the copy
+       ncSender runs, because ncSender lets other plugins rewrite a file as it
+       loads (onGcodeProgramLoad); saving that rewritten copy would bake their
+       changes in, and they would run again on the next load. When the two
+       differ, edFromJob / edToJob translate line numbers for the Explorer,
+       which shows the running copy.
+
+       If CodeMirror can't be loaded, ED.on goes off and renderExplain draws
+       the plain, read-only list instead.
 
        CodeMirror is shipped unchanged from its npm release in vendor/ and
-       fetched from ncSender's plugin-file address only when Edit is first
-       used (the registry approves an unchanged npm file without reading it).
+       fetched from ncSender's plugin-file address when the tab is first
+       opened (the registry approves an unchanged npm file without reading it).
 
        ncSender endpoints used:
          GET  /api/gcode-job/status            job.filename, job.sourceFile, job.status, job.isTemporary
          GET  /api/gcode-files/file?path=      { content } of a stored file
+         GET  /api/gcode-files/current/download  the copy ncSender runs
          GET  /api/gcode-files                 folder tree, for Save as
          POST /api/gcode-files/file/save       { path, content }
          POST /api/gcode-files/load            { path }  (load it as the job)
          POST /api/gcode-files/load-temp       { content, filename, sourceFile }  (Commit to job) */
     var ED_PLUGIN = 'com.cncdocs.gcode-reference';
     var ED_CM_VERSION = '5.65.21';
-        var ED = {
-      on: false, lib: null, CM: null, cm: null, wrap: null, libErr: '',
+    var ED = {
+      on: true, edit: { file: false, paste: true }, openTok: 0, opening: false, openKey: null, lib: null, CM: null, cm: null, wrap: null, libErr: '',
       src: 'file', docs: { file: null, paste: null },
-      file: { status: 'idle', path: null, name: '', saved: '', eol: '\n', note: '', newer: null, err: '' },
+      file: edNewFile(),
       panel: 'def', keys: false,
       find: { open: false, q: '', repl: '', cs: false, word: false, re: false, sel: false, range: null, count: 0, overlay: null },
       job: { locked: false, status: '', temp: false, source: null },
       lines: null, probs: [], hunks: [], marks: [], gmarks: [], timer: null, defTimer: null, poll: null, toastT: null
     };
 
+    // src: the job's source as ncSender reports it; path: where Save writes (null: not a stored file);
+    // jobCopy: the text ncSender runs (null: not known)
+    function edNewFile() { return { status: 'idle', src: null, path: null, name: '', saved: '', eol: '\n', note: '', newer: null, err: '', jobCopy: null, stale: false }; }
+    function edNorm(t) { return String(t).replace(/\r\n?/g, '\n'); }
     function edVersion() { return String(BUILD_ID).split('-')[0]; }
     function edFileUrl(f) {
       return apiBase() + '/api/plugins/' + ED_PLUGIN + '/icon?v=' + encodeURIComponent(edVersion()) + '&file=' + encodeURIComponent(f);
@@ -20424,6 +20463,7 @@
         '#gref-root .CodeMirror-activeline-background{background:rgba(255,255,255,0.05)}' +
         '#gref-root .CodeMirror-activeline-gutter{background:rgba(255,255,255,0.07)}' +
         (IS_LIGHT ? '#gref-root .CodeMirror-activeline-background{background:rgba(0,0,0,0.05)}' : '') +
+        '#gref-root .gex-spot{background:rgba(16,185,129,0.25)}' +
         '#gref-root .cm-gex-hit{background:rgba(245,176,65,0.32);border-radius:2px}' +
         '#gref-root .gex-gut-pb{width:16px}#gref-root .gex-gut-chg{width:5px}' +
         '#gref-root .gex-chg{width:3px;height:100%;min-height:1.2em;border-radius:2px;margin-left:1px}' +
@@ -20451,6 +20491,7 @@
       var keys = {};
       keys[mod + 'S'] = function () { edSave(); };
       keys[mod + 'F'] = function () { edFindOpen(false); };
+      keys[mod + 'G'] = function () { var g = document.getElementById('gex-goto'); if (g) { g.focus(); g.select(); } };
       keys[mod + 'H'] = function () { edFindOpen(true); };
       keys[mod + '/'] = function () { edToggleComment(); };
       keys[mod + 'D'] = function () { edDupLine(); };
@@ -20467,10 +20508,19 @@
         lineWrapping: false, dragDrop: false, spellcheck: false, autocorrect: false, autocapitalize: false,
         inputStyle: 'textarea', viewportMargin: 20, extraKeys: keys
       });
-      ED.cm.on('changes', function () { ED.lines = null; edDirtyChip(); edSchedule(); if (ED.src === 'paste') edPasteSync(); });
-      ED.cm.on('cursorActivity', function () { edStatus(); edDefSoon(); edRunBtn(); edPvSoon(); });
+      ED.cm.on('changes', function () { ED.lines = null; edDirtyChip(); edRunBtn(); edSchedule(); if (ED.src === 'paste') edPasteSync(); });
+      ED.cm.on('cursorActivity', function () { ED.pvFollow = true; edSpot(-1); edStatus(); edDefSoon(); edRunBtn(); edPvSoon(); });
       ED.cm.on('inputRead', function (cm, ch) { if (/^[GgMm0-9.]$/.test(ch.text.join(''))) edHint(cm, false); });
       ED.cm.on('gutterClick', function (cm, line, gutter) { if (gutter === 'gex-gut-pb') { ED.panel = 'prob'; edPanel(); } });
+      // in View, trying to change the text asks whether to turn editing on
+      ED.cm.on('keydown', function (cm, e) {
+        if (!cm.getOption('readOnly') || !edWouldEdit(e)) return;
+        e.preventDefault();
+        edNeed();
+      });
+      ['paste', 'cut'].forEach(function (ev) {
+        ED.cm.on(ev, function (cm, e) { if (cm.getOption('readOnly')) { e.preventDefault(); edNeed(); } });
+      });
       // Escape closes what is open here instead of the whole ncSender dialog
       ED.cm.on('keydown', function (cm, e) {
         if (e.key !== 'Escape') return;
@@ -20478,6 +20528,14 @@
         if (ED.find.open) { e.stopPropagation(); edFindClose(); }
       });
       return ED.cm;
+    }
+
+    function edWouldEdit(e) {
+      var k = e.key || '', mod = e.ctrlKey || e.metaKey;
+      if (mod && e.altKey) return false;
+      if (mod) return /^[vxzyd\/]$/i.test(k);
+      if (e.altKey) return k === 'ArrowUp' || k === 'ArrowDown';
+      return k.length === 1 || k === 'Backspace' || k === 'Delete' || k === 'Enter';
     }
 
     function edDoc(src) {
@@ -20503,17 +20561,22 @@
       return fetch(apiBase() + '/api/gcode-job/status').then(edJson).then(function (s) {
         var job = s && (s.job || s.Job) || null;
         ED.job.status = job ? String(job.status || job.Status || '') : '';
+        var wasTemp = ED.job.temp;
         ED.job.temp = !!(job && (job.isTemporary || job.IsTemporary));
         ED.job.source = job ? (job.sourceFile || job.SourceFile || null) : null;
-        ED.job.name = job ? String(job.filename || job.Filename || '') : '';
+        var nm = (job && (job.filename || job.Filename)) || (s && (s.currentFile || s.CurrentFile || s.fileName || s.FileName ||
+                 s.currentGcodeFile || s.CurrentGcodeFile)) || '';
+        ED.job.name = String(nm).split(/[\\/]/).pop();
         ED.job.loaded = !!(s && (s.jobLoaded || s.JobLoaded)) && !!job;
         var locked = /^(running|paused)$/i.test(ED.job.status);
         if (locked !== ED.job.locked) { ED.job.locked = locked; edApplyLock(); }
         edJobBadge();
         // ncSender loaded another file meanwhile
         var f = ED.file;
-        if (ED.on && !ED.busy && f.status === 'ready' && ED.job.loaded && (ED.job.source || null) !== (f.path || null) && !f.newer &&
-            !(ED.job.temp && !ED.job.source && !f.path)) {
+        if (!ED.on || ED.busy || ED.opening || f.status !== 'ready' || !ED.job.loaded || f.newer) return ED.job;
+        if ((ED.job.source || null) === f.src) {
+          if (ED.job.temp !== wasTemp) edReadCopy();
+        } else {
           if (edDirtyFile()) { f.newer = { path: ED.job.source, name: ED.job.name }; edNote(); }
           else if (ED.job.source || !ED.job.temp) setTimeout(function () { edOpenFile(true); }, 0);
         }
@@ -20521,102 +20584,195 @@
       });
     }
 
-    function edOpenFile(force) {
+    function edReadText(url) {
+      return fetch(apiBase() + url).then(function (r) { return r && r.ok ? r.text() : null; });
+    }
+    // what ncSender runs, for Run from line and the Explorer's line numbers
+    function edSetCopy(raw) {
       var f = ED.file;
-      f.status = 'loading'; f.err = ''; f.newer = null;
-      edShowSlot();
-      return edJobStatus().then(function (job) {
-        if (!job.loaded) { f.status = 'none'; f.path = null; edShowSlot(); return; }
-        var path = job.source;
+      f.jobCopy = raw === null || raw === undefined || (ED.job.source || null) !== f.src ? null : edNorm(raw);
+      f.note = !f.path ? 'This job isn\u2019t a file in ncSender\u2019s list, so it can only be kept with Save as.'
+             : (f.jobCopy !== null && !ED.job.temp && f.jobCopy.trimEnd() !== f.saved.trimEnd())
+               ? 'Another plugin changed this file when ncSender loaded it. This is your original; ncSender runs the changed copy.' : '';
+      edNote(); edDirtyChip(); edRunBtn();
+    }
+    function edReadCopy() {
+      var f = ED.file;
+      return edReadText('/api/gcode-files/current/download').catch(function () { return null; })
+        .then(function (raw) { if (f === ED.file) { edSetCopy(raw); edDefNow(); } });
+    }
+
+    // force: open it even over unsaved edits. Without it, a file that is
+    // already open is only checked: replaced when it changed on ncSender and
+    // there are no unsaved edits, else left as it is.
+    function edOpenFile(force) {
+      var f = ED.file, had = f.status === 'ready' && !!ED.docs.file, tok = ++ED.openTok;
+      function done(status) { f.status = status; ED.opening = false; edShowSlot(); edNote(); edDirtyChip(); edRunBtn(); }
+      f.stale = false; f.err = ''; f.newer = null;
+      if (!had || force) f.status = 'loading';
+      ED.opening = true;
+      edShowSlot(); edButtons();
+      return edJobStatus().catch(function () { ED.job.loaded = false; ED.job.source = null; ED.job.name = ''; return ED.job; }).then(function (job) {
+        if (tok !== ED.openTok) return;
+        var src = job.loaded && job.source || null, keep = !force && had && edDirtyFile();
         // a different job while there are unsaved edits: ask first
-        if (!force && ED.docs.file && f.path !== path && edDirtyFile()) {
-          f.status = 'ready'; f.newer = { path: path, name: job.name }; edShowSlot(); edNote(); return;
+        if (keep && (src !== f.src || (!src && job.name !== f.name))) {
+          if (job.loaded) f.newer = { path: src, name: job.name };
+          done('ready'); return;
         }
-        if (!force && ED.docs.file && f.path === path && f.name) { f.status = 'ready'; edShowSlot(); edNote(); return; }
-        var get = path
-          ? fetch(apiBase() + '/api/gcode-files/file?path=' + encodeURIComponent(path)).then(edJson).then(function (j) { return String(j.content !== undefined ? j.content : j.Content || ''); })
-          : fetch(apiBase() + '/api/gcode-files/current/download').then(function (r) { if (!r || !r.ok) throw new Error('no file'); return r.text(); });
-        return get.then(function (raw) {
+        return Promise.all([
+          src ? edReadText('/api/gcode-files/file?path=' + encodeURIComponent(src)) : null,
+          edReadText('/api/gcode-files/current/download').catch(function () { return null; })
+        ]).then(function (got) {
+          if (tok !== ED.openTok) return;
+          var stored = got[0] === null ? null : (function (j) { return String(j.content !== undefined ? j.content : j.Content || ''); })(JSON.parse(got[0]));
+          var raw = stored !== null ? stored : got[1];
+          if (raw === null || (!raw && !job.loaded)) {
+            if (keep) { done('ready'); return; }
+            if (src) throw new Error('ncSender didn\u2019t send the file');
+            f.src = f.path = null; f.name = f.saved = f.note = ''; f.jobCopy = null; ED.openKey = null;
+            edPutDoc('');
+            done('none'); return;
+          }
+          var text = edNorm(raw);
+          if (!force && had && src === f.src && (keep || text === f.saved)) { edSetCopy(got[1]); done('ready'); return; }
           f.eol = /\r\n/.test(raw) ? '\r\n' : '\n';
-          var text = raw.replace(/\r\n?/g, '\n');
-          f.path = path; f.name = path ? String(path).split('/').pop() : (job.name || 'job.nc');
+          f.src = src; f.path = stored !== null ? src : null;
+          f.name = src ? String(src).split('/').pop() : (job.name || 'Loaded file');
           f.saved = text;
           ED.hist = null;
-          var jobCopy = state.gfile.status === 'ready' ? state.gfile.lines.join('\n') : null;
-          f.note = !path ? 'This job isn\u2019t a file in ncSender\u2019s list, so it can only be kept with Save as.'
-                 : (jobCopy !== null && !job.temp && jobCopy.replace(/\s+$/, '') !== text.replace(/\s+$/, ''))
-                   ? 'Another plugin changed this file when ncSender loaded it. You are editing your original; ncSender runs the changed copy.' : '';
-          // what ncSender runs: this text, unless another plugin changed it on load
-          f.jobText = f.note && path ? null : (job.temp && path ? null : text);
-          if (job.temp && path && jobCopy !== null) f.jobText = jobCopy.replace(/\r\n?/g, '\n') === text ? text : null;
-          var doc = new ED.CM.Doc(text, 'gcode-explorer');
-          ED.docs.file = doc;
-          if (ED.src === 'file' && ED.cm) { ED.cm.swapDoc(doc); ED.lines = null; }
-          f.status = 'ready';
-          edShowSlot(); edNote(); edDirtyChip(); edSchedule(true);
+          // another file opens in View; the same one again stays as it was
+          var key = src || 'job:' + f.name;
+          if (key !== ED.openKey) ED.edit.file = false;
+          ED.openKey = key;
+          edPutDoc(text);
+          edSetCopy(got[1]);
+          done('ready');
+          edApplyLock();
           edDefNow();
-          var want = state.gsel.from;
-          if (want >= 0 && want < doc.lineCount()) edGoLine(want);
         });
       }).catch(function (err) {
-        f.status = 'error'; f.err = String(err && err.message || err); edShowSlot();
+        if (tok !== ED.openTok) return;
+        f.err = String(err && err.message || err);
+        done('error');
+      }).then(function () { if (tok === ED.openTok) edJumpPending(); });
+    }
+    function edPutDoc(text) {
+      ED.docs.file = new ED.CM.Doc(text, 'gcode-explorer');
+      if (ED.src === 'file' && ED.cm) { ED.cm.swapDoc(ED.docs.file); ED.lines = null; edSchedule(true); }
+    }
+    // the Explorer asked for one of its lines
+    function edJumpPending() {
+      if (!state.pendingJump || ED.opening || ED.src !== 'file' || !ED.cm || ED.file.status !== 'ready' || !document.getElementById('gex-slot')) return;
+      var n = state.pendingJump;
+      state.pendingJump = null;
+      edGoLine(edFromJob(n - 1));
+    }
+
+    // line numbers between the copy ncSender runs and the text in the editor
+    function edJobHunks() {
+      var f = ED.file, c = ED.jobDiff, lines = edLines();
+      if (!c || c.lines !== lines || c.copy !== f.jobCopy)
+        c = ED.jobDiff = { lines: lines, copy: f.jobCopy, hunks: edDiff(f.jobCopy.split('\n'), lines) };
+      return c.hunks;
+    }
+    function edFromJob(i) {
+      if (ED.file.jobCopy === null || edMatchesJob()) return i;
+      var shift = 0;
+      edJobHunks().every(function (h) {
+        if (i < h.a0) return false;
+        if (i < h.a0 + h.del.length) { i = h.b0; shift = 0; return false; }
+        shift = h.b0 + h.add.length - h.a0 - h.del.length;
+        return true;
       });
+      return i + shift;
+    }
+    // -1: ncSender's copy doesn't have this line
+    function edToJob(i) {
+      if (ED.src !== 'file' || ED.file.jobCopy === null) return -1;
+      if (edMatchesJob()) return i;
+      var shift = 0, gone = false;
+      edJobHunks().every(function (h) {
+        if (i < h.b0) return false;
+        if (i < h.b0 + h.add.length) { gone = true; return false; }
+        shift = h.a0 + h.del.length - h.b0 - h.add.length;
+        return true;
+      });
+      return gone ? -1 : i + shift;
     }
     function edDirtyFile() { return !!ED.docs.file && ED.docs.file.getValue('\n') !== ED.file.saved; }
 
-    /* ---------------- entering and leaving Edit ---------------- */
+    /* ---------------- View and Edit ---------------- */
     window.grefEdit = function (on) {
-      ED.on = !!on;
-      if (ED.on) { state.gfocus = -1; }
-      renderExplain();
-      if (ED.on) edStartPoll(); else edStopPoll();
+      if (!ED.cm) return;
+      if (on && ED.job.locked) { edToast('A job is running: editing is locked until it ends', true); return; }
+      if (!on) { edMenuClose(); if (ED.cm.state.completionActive) ED.cm.closeHint(); }
+      ED.edit[ED.src] = !!on;
+      edApplyLock();
+      ED.cm.focus();
     };
+    // run fn, which changes the text; in View, ask to turn editing on first
+    function edNeed(fn) {
+      if (!ED.cm || !edReady()) return;
+      if (ED.job.locked) { edToast('A job is running: editing is locked until it ends', true); return; }
+      if (ED.edit[ED.src]) { if (fn) fn(); return; }
+      ED.after = fn || null;
+      edModal('<h3>Turn on editing?</h3><p class="gex-sub">You\u2019re in View, so nothing can change by accident. With editing on, your changes stay here until you press Save or Commit to job.</p>' +
+        '<div class="gex-mf"><button class="gcfg-btn gex-b" onclick="grefEdModalClose()">Stay in View</button>' +
+        '<button class="gcfg-btn gex-b primary" id="gex-doedit" onclick="grefEdTurnOn()">Turn on editing</button></div>');
+    }
+    window.grefEdTurnOn = function () {
+      var fn = ED.after;
+      ED.after = null;
+      edModalClose();
+      window.grefEdit(true);
+      if (fn && !ED.cm.getOption('readOnly')) fn();
+    };
+    // the plain list's way back to the editor
+    window.grefEdRetry = function () { ED.on = true; ED.libErr = ''; renderExplain(); };
 
     function edRender(body) {
       var isPaste = state.src === 'paste';
       ED.src = isPaste ? 'paste' : 'file';
-      var btn = 'class="gcfg-btn gex-b"';
+      var btn = 'class="gcfg-btn gex-b"', flat = 'class="gcfg-btn gex-b gex-flat"', sep = '<span class="gex-sep"></span>';
       function seg(src, label, active) {
-        return '<button onclick="grefSetSrc(&quot;' + src + '&quot;)" style="flex:1;padding:6px 0;font-size:0.75rem;' +
-               'cursor:pointer;border:none;border-radius:0;text-align:center;' +
-               (active ? 'background:var(--color-accent,#10b981);color:#fff;font-weight:600;'
-                       : 'background:transparent;color:var(--color-text-secondary,#9aa4b2);') + '">' + label + '</button>';
+        return '<button class="gcfg-btn gex-b' + (active ? ' on' : '') + '" onclick="grefSetSrc(&quot;' + src + '&quot;)">' + label + '</button>';
       }
       var ic = function (d) { return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
       var h = '<div class="gref-exwrap gref-exsplit gex-edit" id="gref-exwrap" style="display:flex;flex-direction:row;flex:1;min-height:0;min-width:0;max-width:100%">';
       h += '<div id="gref-leftpane" style="--gx-split-v:' + state.splitPctVEd + '%;flex:0 0 ' + state.splitPctEd + '%;display:flex;flex-direction:column;min-width:0;min-height:0;' +
            'border:1px solid var(--color-border,#333a45);border-radius:var(--radius-small,6px);overflow:hidden">';
-      h += '<div style="display:flex;border-bottom:1px solid var(--color-border,#333a45)">' +
-           seg('file', 'Loaded file', !isPaste) + seg('paste', 'Scratch pad', isPaste) + '</div>';
-      // row 1: what is open, and what happens to it
-      h += '<div class="gex-bar">' +
-           '<span id="gex-name" class="gex-name"></span><span id="gex-dirty" class="gex-chip" style="display:none"></span>' +
-           '<span id="gex-jobbadge" class="gex-chip job" style="display:none">ncSender runs your edited copy</span>' +
-           '<span style="flex:1"></span>' +
-           '<span class="gex-seg"><button ' + btn + ' onclick="grefEdit(false)" title="Tap a line to explain it; nothing can change by accident">View</button>' +
-           '<button class="gcfg-btn gex-b on" title="Editing is on">Edit</button></span>' +
-           '<button ' + btn + ' id="gex-saveas" onclick="grefEdSaveAs()">Save as&hellip;</button>' +
-           (isPaste ? '' : '<button ' + btn + ' id="gex-save" onclick="grefEdSave()" title="Save over the file (Ctrl+S)">' + ic('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>') + ' Save</button>') +
-           '<button class="gcfg-btn gex-b primary" id="gex-commit" onclick="grefEdCommit()" title="Load this text as the job in ncSender, without changing any file">' + ic('<path d="M20 6 9 17l-5-5"/>') + ' Commit to job</button>' +
+      // row 1: what is open, and View or Edit
+      h += '<div class="gex-bar" id="gex-bar1">' +
+           '<span class="gex-seg" id="gex-srcseg">' + seg('file', 'Loaded file', !isPaste) + seg('paste', 'Scratch pad', isPaste) + '</span>' +
+           '<span id="gex-name" class="gex-name"></span>' +
+           (isPaste ? '' : '<button ' + flat + ' id="gex-reload" onclick="grefEdReload()" title="Open the file from ncSender again" aria-label="Reload the file">' + ic('<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>') + '</button>') +
+           '<span class="gex-grow"></span>' +
+           '<span class="gex-seg"><button ' + btn + ' id="gex-view" onclick="grefEdit(false)" title="Read and look things up; nothing can change by accident">View</button>' +
+           '<button ' + btn + ' id="gex-editon" onclick="grefEdit(true)" title="Turn on editing">Edit</button></span>' +
            '</div>';
-      // row 2: editing tools
-      h += '<div class="gex-bar">' +
-           '<button ' + btn + ' id="gex-undo" onclick="grefEdDo(&quot;undo&quot;)" title="Undo (Ctrl+Z)" aria-label="Undo">' + ic('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>') + '</button>' +
-           '<button ' + btn + ' id="gex-redo" onclick="grefEdDo(&quot;redo&quot;)" title="Redo (Ctrl+Y)" aria-label="Redo">' + ic('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>') + '</button>' +
-           '<button ' + btn + ' id="gex-findbtn" onclick="grefEdFind()" title="Find and replace (Ctrl+F, Ctrl+H)">' + ic('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>') + ' Find &amp; replace</button>' +
-           '<button ' + btn + ' onclick="grefEdDo(&quot;comment&quot;)" title="Comment out the selected lines, or bring them back (Ctrl+/)">( ) Comment</button>' +
-           '<button ' + btn + ' id="gex-toolsbtn" onclick="grefEdToolsMenu()" title="Change many lines at once: feeds, speeds, depths, decimals, units, tidying">' + ic('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>') + ' Tools &#9662;</button>' +
-           '<button ' + btn + ' id="gex-insbtn" onclick="grefEdInsertMenu()" title="Insert a ready-made block, or one of your own snippets">' + ic('<path d="M12 5v14M5 12h14"/>') + ' Insert &#9662;</button>' +
-           '<button ' + btn + ' id="gex-keysbtn" onclick="grefEdKeys()" title="Big G-code keys for the touch screen">' + ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/>') + ' Keys</button>' +
-           '<span style="flex:1"></span>' +
-           (isPaste ? '' : '<button ' + btn + ' id="gex-run" onclick="grefEdRun()" disabled>&#9654; Run from line</button>') +
-           (isPaste ? '' : '<button ' + btn + ' onclick="grefEdReload()" title="Open the file from ncSender again">Reload</button>') +
+      // row 2: the tools that change the text, then finding and running
+      h += '<div class="gex-bar" id="gex-bar2">' +
+           '<button ' + flat + ' id="gex-undo" onclick="grefEdDo(&quot;undo&quot;)" title="Undo (Ctrl+Z)" aria-label="Undo">' + ic('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>') + '</button>' +
+           '<button ' + flat + ' id="gex-redo" onclick="grefEdDo(&quot;redo&quot;)" title="Redo (Ctrl+Y)" aria-label="Redo">' + ic('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>') + '</button>' + sep +
+           '<button ' + flat + ' id="gex-toolsbtn" onclick="grefEdToolsMenu()" title="Change many lines at once: feeds, speeds, depths, decimals, units, comments, tidying">' + ic('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>') + ' Tools &#9662;</button>' +
+           '<button ' + flat + ' id="gex-insbtn" onclick="grefEdInsertMenu()" title="Insert a ready-made block, or one of your own snippets">' + ic('<path d="M12 5v14M5 12h14"/>') + ' Insert &#9662;</button>' +
+           '<button ' + flat + ' id="gex-keysbtn" onclick="grefEdKeys()" title="Big G-code keys for the touch screen">' + ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10"/>') + ' Keys</button>' +
+           '<span class="gex-grow"></span>' +
+           '<button ' + flat + ' id="gex-findbtn" onclick="grefEdFind()" title="Find and replace (Ctrl+F, Ctrl+H)">' + ic('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>') + ' Find &amp; replace</button>' +
+           (isPaste ? '' : sep + '<button ' + flat + ' id="gex-run" onclick="grefEdRun()" disabled>&#9654; Run from line</button>') +
            '</div>';
       h += '<div id="gex-find" class="gex-find" style="display:none"></div>';
       h += '<div id="gex-note" class="gex-note" style="display:none"></div>';
       h += '<div id="gex-slot" style="flex:1;min-height:0;position:relative"></div>';
       h += '<div id="gex-keys" class="gex-keys" style="display:none"></div>';
-      h += '<div id="gex-status" class="gex-status"></div>';
+      // the last row: where the cursor is, and at the right what happens to the text
+      h += '<div class="gex-foot"><div class="gex-status"><label title="Type a line number, or a range like 120-135, and press Enter (Ctrl+G)">Go to <input id="gex-goto" placeholder="line" autocomplete="off" ' +
+           'onkeydown="if(event.key===&quot;Enter&quot;)grefEdGoto(this.value)"></label><span id="gex-status" style="display:contents"></span></div><div class="gex-savebar">' +
+           '<span id="gex-dirty" class="gex-chip" style="display:none"></span>' +
+           '<span id="gex-jobbadge" class="gex-chip job" style="display:none">ncSender runs your edited copy</span>' +
+           '<button class="gcfg-btn gex-b primary" id="gex-savebtn" aria-haspopup="menu" onclick="grefEdSaveMenu()" title="Save the file, save to a new one, or only load your edits as the job">Save <span aria-hidden="true">\u25b4</span></button>' +
+           '</div></div>';
       h += '</div>';
       h += '<div class="gref-divider" onpointerdown="grefSplitStart(event)" onmousedown="if(!window.PointerEvent)grefSplitStart(event)" title="Drag to resize the panes" ' +
            'style="flex:0 0 6px;cursor:col-resize;align-self:stretch;margin:0 3px;border-radius:3px;background:var(--color-border,#333a45)"></div>';
@@ -20625,10 +20781,12 @@
            'border:1px solid var(--color-border,#333a45);border-radius:var(--radius-small,6px);overflow:hidden">';
       h += '<div id="gex-pv" class="gex-pv' + (edPvOpen() ? '' : ' closed') + '"><div class="gex-pvh"><b>Preview</b>' +
            '<span class="gex-pvkey"><i class="cut"></i>cutting <i class="rap"></i>rapid <i class="cur"></i>the cursor\u2019s lines</span>' +
-           '<span style="flex:1"></span><button class="gex-pvtog" id="gex-pvtog" onclick="grefEdPreview()"></button></div>' +
-           '<canvas id="gex-pvcv" class="gex-pvcv" title="Tap a move to go to its line"></canvas><div id="gex-travel" class="gex-travel"></div></div>';
+           '<span style="flex:1"></span><button class="gex-pvtog" id="gex-pvfit" onclick="grefEdPvFit()" title="Show the whole job again" style="visibility:hidden">Fit</button>' +
+           '<button class="gex-pvtog" id="gex-pvtog" onclick="grefEdPreview()"></button></div>' +
+           '<canvas id="gex-pvcv" class="gex-pvcv" title="Tap a move to go to its line. Scroll or pinch to zoom, drag to move around."></canvas><div id="gex-travel" class="gex-travel"></div></div>';
       h += '<div class="gex-ptabs" id="gex-ptabs"></div>';
-      h += '<div id="gref-exout" style="flex:1;overflow-y:auto;min-width:0;padding:8px"></div>';
+      h += '<div id="gref-exout" style="flex:1;overflow-y:auto;min-width:0;padding:8px">' +
+           (!ED.cm && state.explainText.trim() ? renderExplainOutput(state.explainText, isPaste ? 0 : null) : '') + '</div>';
       h += '<div id="gex-pbody" style="flex:1;overflow-y:auto;min-width:0;padding:8px;display:none"></div>';
       h += '</div></div>';
       h += '<div id="gex-menu" class="gex-menu" style="display:none"></div>';
@@ -20636,16 +20794,18 @@
       body.innerHTML = h;
       edKeysRow();
       edPanel();
+      edButtons();
       if (ED.find.open) edFindRow();
       if (!ED.cm) {
         document.getElementById('gex-slot').innerHTML = '<div class="gref-empty">Starting the editor&hellip;</div>';
         edLoadLib().then(function () {
           edMake();
           edAttach();
-        }).catch(function () {
-          var slot = document.getElementById('gex-slot');
-          if (slot) slot.innerHTML = '<div class="gref-empty">The editor couldn\u2019t start: ' + esc(ED.libErr) +
-            '.<br><br>Reinstall the plugin, or use <a href="#" onclick="grefEdit(false);return false" style="color:var(--color-accent,#10b981)">View</a> mode.</div>';
+        }).catch(function (err) {
+          // no editor: the plain list still shows and explains the code
+          ED.libErr = ED.libErr || String(err && err.message || err);
+          ED.on = false;
+          if (state.tab === 'explain') renderExplain();
         });
       } else edAttach();
     }
@@ -20657,12 +20817,24 @@
       ED.cm.swapDoc(edDoc(ED.src));
       if (ED.src === 'paste' && ED.cm.getValue('\n') !== (state.paste.text || '')) ED.cm.setValue(state.paste.text || '');
       ED.lines = null;
-      if (ED.src === 'file' && (ED.file.status === 'idle' || ED.file.status === 'none' || ED.file.status === 'error' || !ED.docs.file || ED.docs.file.getValue() === '' && !ED.file.name)) edOpenFile(false);
+      if (ED.src === 'paste' && state.pasteAll) {
+        // lines sent from the Console: explain them all
+        var end = ED.cm.lastLine();
+        if (end > 0) ED.cm.setSelection({ line: end, ch: ED.cm.getLine(end).length }, { line: 0, ch: 0 });
+        else ED.cm.setCursor({ line: 0, ch: 0 });
+        state.pasteAll = false;
+      }
+      if (ED.src === 'file' && !ED.opening && (ED.file.stale || ED.file.status !== 'ready')) edOpenFile(false);
       else edShowSlot();
-      edNote(); edDirtyChip(); edApplyLock(); edSchedule(true); edStatus(); edDefNow();
+      edNote(); edApplyLock(); edStatus(); edDefNow();
+      edJumpPending();
+      if (!ED.poll) edStartPoll();
       edPvLayout();
       var cv = document.getElementById('gex-pvcv');
-      if (cv) cv.onclick = edPvClick;
+      if (cv) edPvWire(cv);
+      // coming back to the tab: nothing to work out again if the text is the same
+      if (ED.anDoc === ED.cm.getDoc() && ED.cm.isClean(ED.anGen)) { edPanel(); edDrawPreview(); edTravel(); }
+      else edSchedule(true);
       if (!ED.settings) edLoadSettings().then(function () { edTravel(); });
       if (!ED.wired) {
         ED.wired = true;
@@ -20671,7 +20843,7 @@
           var m = document.getElementById('gex-menu');
           if (!m || m.style.display === 'none') return;
           var t = e.target;
-          if (m.contains(t) || (t.closest && (t.closest('#gex-toolsbtn') || t.closest('#gex-insbtn')))) return;
+          if (m.contains(t) || (t.closest && (t.closest('#gex-toolsbtn') || t.closest('#gex-insbtn') || t.closest('#gex-savebtn')))) return;
           edMenuClose();
         }, true);
         window.addEventListener('resize', function () { if (ED.on) edPvSoon(); });
@@ -20718,10 +20890,11 @@
 
     function edJobBadge() {
       var el = document.getElementById('gex-jobbadge');
-      if (el) el.style.display = ED.job.temp && ED.src === 'file' && ED.job.source && ED.job.source === ED.file.path ? '' : 'none';
+      if (el) el.style.display = ED.job.temp && ED.src === 'file' && ED.job.source && ED.job.source === ED.file.src ? '' : 'none';
     }
 
     function edDirtyChip() {
+      edButtons();
       var el = document.getElementById('gex-dirty');
       if (!el) return;
       var n = 0;
@@ -20730,21 +20903,52 @@
       el.style.display = ED.src === 'file' && ED.file.status === 'ready' ? '' : 'none';
       el.className = 'gex-chip' + (dirty ? ' warn' : '');
       el.textContent = dirty ? (n ? n + ' line' + (n === 1 ? '' : 's') + ' changed, not saved' : 'Changed, not saved') : 'Saved';
-      var u = document.getElementById('gex-undo'), r = document.getElementById('gex-redo');
-      if (ED.cm) {
-        var hs = ED.cm.historySize();
-        if (u) u.disabled = !hs.undo || ED.job.locked;
-        if (r) r.disabled = !hs.redo || ED.job.locked;
+    }
+
+    function edReady() { return !!ED.cm && (ED.src === 'paste' || ED.file.status === 'ready'); }
+    // the Save menu (Save, Save as, Commit to job) waits for a change; the editing tools are grey
+    // in View, where tapping one asks to turn editing on
+    function edButtons() {
+      var ready = edReady(), locked = ED.job.locked, view = !ED.edit[ED.src], f = ED.file;
+      function set(id, dis, grey) {
+        var b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = !!dis;
+        b.classList.toggle('gex-off', !!grey && !dis);
       }
-      var s = document.getElementById('gex-save');
-      if (s) s.disabled = !dirty || ED.job.locked || !ED.file.path;
+      var hs = ready ? ED.cm.historySize() : { undo: 0, redo: 0 };
+      set('gex-undo', !hs.undo || locked, view); set('gex-redo', !hs.redo || locked, view);
+      ['gex-toolsbtn', 'gex-insbtn', 'gex-keysbtn', 'gex-rep1', 'gex-repall'].forEach(function (id) { set(id, !ready || locked, view); });
+      set('gex-findbtn', !ready);
+      set('gex-view', !ready); set('gex-editon', !ready || locked);
+      var v = document.getElementById('gex-view'), e = document.getElementById('gex-editon');
+      if (v) v.classList.toggle('on', view);
+      if (e) e.classList.toggle('on', !view);
+      var saveAs = false, commit = false, save = false;
+      if (ready && !locked) {
+        if (ED.src === 'paste') saveAs = commit = /\S/.test(ED.cm.getValue('\n'));
+        else {
+          var dirty = edDirty();
+          save = dirty && !!f.path;
+          // a job that isn't a stored file can be kept as it is
+          saveAs = dirty || !f.path;
+          // also to go back to the file as saved while ncSender runs an edited copy
+          commit = (dirty || (ED.job.temp && !!f.path && ED.job.source === f.src)) && !edMatchesJob();
+        }
+      }
+      ED.can = { save: save, saveAs: saveAs, commit: commit };
+      set('gex-savebtn', !(save || saveAs || commit));
+      // an open Save menu follows along, e.g. when a job starts meanwhile
+      var mn = document.getElementById('gex-menu');
+      if (mn && mn.style.display !== 'none' && mn.getAttribute('data-for') === 'gex-savebtn') {
+        if (!(save || saveAs || commit)) edMenuClose();
+        else { set('gex-save', !save); set('gex-saveas', !saveAs); set('gex-commit', !commit); }
+      }
     }
 
     function edApplyLock() {
-      if (ED.cm) ED.cm.setOption('readOnly', ED.job.locked ? true : false);
-      ['gex-commit', 'gex-saveas'].forEach(function (id) { var b = document.getElementById(id); if (b) b.disabled = ED.job.locked; });
+      if (ED.cm) ED.cm.setOption('readOnly', ED.job.locked || !ED.edit[ED.src]);
       edDirtyChip(); edNote(); edFindRow(); edRunBtn();
-      ['gex-toolsbtn', 'gex-insbtn'].forEach(function (id) { var b = document.getElementById(id); if (b) b.disabled = ED.job.locked; });
     }
 
     function edStartPoll() {
@@ -20788,11 +20992,12 @@
       var a = ED.cm.getCursor('from'), b = ED.cm.getCursor('to');
       var from = a.line, to = b.line;
       if (to > from && b.ch === 0) to--;
-      to = Math.min(to, from + 49);
       var lines = edLines();
       state.explainText = lines.slice(from, to + 1).join('\n');
       out.innerHTML = state.explainText.trim()
         ? renderExplainOutput(state.explainText, from)
+        : !edReady() ? '<div class="gref-empty">Explanations appear here.</div>'
+        : ED.src === 'paste' && lines.length < 2 && !lines[0] ? '<div class="gref-empty">Type or paste G-code on the left to have it explained word by word.</div>'
         : '<div class="gref-empty">Line ' + (from + 1) + ' is blank. Move the cursor to a line to see it explained word by word; select lines to explain several.</div>';
     }
 
@@ -20807,12 +21012,11 @@
       else if (b.ch > a.ch) sel = ' &middot; <b>' + (b.ch - a.ch) + '</b> characters selected';
       var ec = 0, wc = 0;
       ED.probs.forEach(function (p) { if (p.sev === 'err') ec++; else if (p.sev === 'warn') wc++; });
-      el.innerHTML = '<span>Line <b>' + (c.line + 1) + '</b>, col <b>' + (c.ch + 1) + '</b>' + sel + '</span>' +
+      // most useful first: the end is cut off when there is no room
+      el.innerHTML = '<a href="#" onclick="grefEdPanel(&quot;prob&quot;);return false" class="gex-pbcount" title="Problems found"><span style="color:#ff6b81">&#9679; ' + ec + '</span> <span style="color:#e3b341">&#9650; ' + wc + '</span></a>' +
+        '<span>Line <b>' + (c.line + 1) + '</b> of ' + lines.length + ', col <b>' + (c.ch + 1) + '</b>' + sel + '</span>' +
         '<span>' + (UNIT_WORD[st.units] === 'in' ? 'inches' : 'mm') + ' &middot; ' + DIST_WORD[st.dist] + ' &middot; ' + st.wcs +
-        (st.f !== null ? ' &middot; F' + st.f : '') + (st.s !== null ? ' &middot; S' + st.s : '') + '</span>' +
-        '<span style="flex:1"></span>' +
-        '<a href="#" onclick="grefEdPanel(&quot;prob&quot;);return false" class="gex-pbcount"><span style="color:#ff6b81">&#9679; ' + ec + '</span> <span style="color:#e3b341">&#9650; ' + wc + '</span></a>' +
-        '<span>' + lines.length + ' lines</span>';
+        (st.f !== null ? ' &middot; F' + st.f : '') + (st.s !== null ? ' &middot; S' + st.s : '') + '</span>';
     }
 
     /* ---------------- problems and changes, worked out while idle ---------------- */
@@ -20829,6 +21033,7 @@
       ED.hunks = base === null || ED.file.status !== 'ready' ? [] : edDiff(base.split('\n'), lines);
       ED.outline = edOutline(lines);
       ED.parsed = edParse(lines);
+      ED.anDoc = ED.cm.getDoc(); ED.anGen = ED.cm.changeGeneration();
       edMarks();
       edPanel(); edStatus(); edDirtyChip(); edRunBtn();
       edDrawPreview(); edTravel();
@@ -20974,6 +21179,7 @@
     window.grefEdFix = function (i) {
       var p = ED.probs[i];
       if (!p || !p.fix || !ED.cm) return;
+      if (ED.cm.getOption('readOnly')) { edNeed(function () { window.grefEdFix(i); }); return; }
       ED.cm.replaceRange(p.fix.text, { line: p.line, ch: p.fix.from }, { line: p.line, ch: p.fix.to }, '+gexfix');
       edToast('Line ' + (p.line + 1) + ': ' + p.fix.label.charAt(0).toLowerCase() + p.fix.label.slice(1));
       edSchedule(true);
@@ -21002,6 +21208,7 @@
     window.grefEdRevert = function (i) {
       var x = ED.hunks[i], cm = ED.cm;
       if (!x || !cm) return;
+      if (cm.getOption('readOnly')) { edNeed(function () { window.grefEdRevert(i); }); return; }
       var text = x.del.join('\n');
       if (x.add.length) {
         var endLine = x.b0 + x.add.length - 1;
@@ -21023,6 +21230,23 @@
       cm.setCursor({ line: line, ch: ch || 0 });
       cm.scrollIntoView({ line: line, ch: ch || 0 }, Math.round(cm.getScrollInfo().clientHeight / 2.5));
       cm.focus();
+    }
+    // "120", or "120-135" to select those lines
+    window.grefEdGoto = function (v) {
+      var m = /^\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?\s*$/.exec(v), cm = ED.cm;
+      if (!m || !cm) return;
+      var last = cm.lineCount() - 1, at = function (t) { return Math.max(0, Math.min(last, parseInt(t, 10) - 1)); };
+      var a = at(m[1]), b = m[2] ? at(m[2]) : a;
+      edGoLine(Math.min(a, b));
+      if (a !== b) { var z = Math.max(a, b); cm.setSelection({ line: z, ch: cm.getLine(z).length }, { line: Math.min(a, b), ch: 0 }, { scroll: false }); }
+    };
+    // tapping an explanation shows its line without losing the selection
+    function edSpot(line) {
+      if (!ED.cm) return;
+      if (ED.spot) { ED.cm.removeLineClass(ED.spot, 'wrap', 'gex-spot'); ED.spot = null; }
+      if (line < 0 || line >= ED.cm.lineCount()) return;
+      ED.spot = ED.cm.addLineClass(line, 'wrap', 'gex-spot');
+      ED.cm.scrollIntoView({ line: line, ch: 0 }, 60);
     }
     function edSelLines() {
       var a = ED.cm.getCursor('from'), b = ED.cm.getCursor('to');
@@ -21070,6 +21294,7 @@
     window.grefEdDo = function (what) {
       var cm = ED.cm;
       if (!cm) return;
+      if (cm.getOption('readOnly')) { edNeed(function () { window.grefEdDo(what); }); return; }
       if (what === 'undo') cm.undo();
       else if (what === 'redo') cm.redo();
       else if (what === 'comment') edToggleComment();
@@ -21134,7 +21359,8 @@
       el.onclick = function (e) {
         var b = e.target.closest ? e.target.closest('[data-k]') : null;
         var cm = ED.cm;
-        if (!b || !cm || cm.getOption('readOnly')) return;
+        if (!b || !cm) return;
+        if (cm.getOption('readOnly')) { edNeed(); return; }
         var k = b.getAttribute('data-k');
         if (k === 'BS') cm.execCommand('delCharBefore');
         else if (k === 'NL') cm.replaceSelection('\n');
@@ -21142,7 +21368,11 @@
         cm.focus();
       };
     }
-    window.grefEdKeys = function () { ED.keys = !ED.keys; edKeysRow(); if (ED.cm) ED.cm.refresh(); };
+    window.grefEdKeys = function () {
+      // in View it only asks when opening them: closing them changes nothing
+      if (!ED.keys && ED.cm && ED.cm.getOption('readOnly')) { edNeed(window.grefEdKeys); return; }
+      ED.keys = !ED.keys; edKeysRow(); if (ED.cm) ED.cm.refresh();
+    };
 
     /* ---------------- find and replace ---------------- */
     function edFindRe(flags) {
@@ -21197,8 +21427,7 @@
           edFindUpdate();
         };
       }
-      var lock = ED.job.locked;
-      ['gex-rep1', 'gex-repall'].forEach(function (id) { var b = document.getElementById(id); if (b) b.disabled = lock; });
+      edButtons();
       edFindUpdate();
     }
     function edFindOpen(replace) {
@@ -21293,7 +21522,8 @@
     }
     window.grefEdReplace = function (all) {
       var cm = ED.cm, f = ED.find, re = edFindRe('g');
-      if (!cm || !re || cm.getOption('readOnly')) return;
+      if (!cm || !re) return;
+      if (cm.getOption('readOnly')) { edNeed(function () { window.grefEdReplace(all); }); return; }
       f.repl = (document.getElementById('gex-fr') || {}).value || '';
       if (!all) {
         var sel = cm.getSelection(), one = edFindRe('');
@@ -21373,7 +21603,17 @@
         '<button class="gcfg-btn gex-b" onclick="grefEdSaveAs()">Save as a new file&hellip;</button>' +
         '<button class="gcfg-btn gex-b primary" id="gex-dosave" onclick="grefEdDoSave(false)">Save</button></div>');
     }
-    window.grefEdSave = function () { edSave(); };
+    window.grefEdSave = function () { edMenuClose(); edSave(); };
+    window.grefEdSaveMenu = function () {
+      var can = ED.can || {}, paste = ED.src === 'paste';
+      var it = function (id, on, fn, label, key, hint) {
+        return '<button class="gex-mi gex-mi2" id="' + id + '" role="menuitem"' + (on ? '' : ' disabled') + ' onclick="' + fn + '()"><span><b>' + label + '</b>' + (key ? '<kbd>' + key + '</kbd>' : '') + '<i>' + hint + '</i></span></button>';
+      };
+      edMenuOpen('gex-savebtn',
+        (paste ? '' : it('gex-save', can.save, 'grefEdSave', 'Save', 'Ctrl+S', ED.file.path ? 'Replace ' + esc(ED.file.name) + '. The old version is kept in History.' : 'This job isn\u2019t a file in ncSender\u2019s list yet: use Save as.')) +
+        it('gex-saveas', can.saveAs, 'grefEdSaveAs', 'Save as\u2026', '', 'Keep it as a new file, and load that as the job.') +
+        it('gex-commit', can.commit, 'grefEdCommit', 'Commit to job', '', 'Load your edits as the job, without changing any file.'), true);
+    };
     window.grefEdDoSave = function (overwrite) {
       var path = ED.file.path, text = edText(), btn = document.getElementById('gex-dosave');
       if (btn) { btn.disabled = true; btn.textContent = 'Saving\u2026'; }
@@ -21396,7 +21636,6 @@
         return edPost('/api/gcode-files/load', { path: path });
       }).then(function () {
         ED.file.saved = text;
-        ED.file.jobText = text;
         edAfterJobChange();
         edModalClose();
         edToast('Saved ' + ED.file.name + ' and loaded it in ncSender');
@@ -21458,7 +21697,7 @@
         var s = document.getElementById('gex-dosaveas'); if (s) s.textContent = 'Save';
       };
     }
-    window.grefEdSaveAs = function () { edSaveAs(); };
+    window.grefEdSaveAs = function () { edMenuClose(); edSaveAs(); };
     window.grefEdDoSaveAs = function (overwrite) {
       var nm = document.getElementById('gex-saname'), msg = document.getElementById('gex-samsg');
       var name = (nm && nm.value || '').trim();
@@ -21483,9 +21722,9 @@
         // the saved copy is now ncSender's job and what this editor has open
         var doc = fromPaste ? new ED.CM.Doc(text, 'gcode-explorer') : ED.docs.file;
         ED.docs.file = doc;
-        ED.file.path = path; ED.file.name = name; ED.file.saved = text; ED.file.note = ''; ED.file.newer = null; ED.file.status = 'ready';
-        ED.file.jobText = text; ED.hist = null;
-        if (fromPaste) { state.src = 'file'; ED.src = 'file'; }
+        ED.file.path = ED.file.src = ED.openKey = path; ED.file.name = name; ED.file.saved = text; ED.file.note = ''; ED.file.newer = null; ED.file.status = 'ready';
+        ED.hist = null;
+        if (fromPaste) { ED.edit.file = true; state.src = 'file'; ED.src = 'file'; }
         edAfterJobChange();
         edModalClose();
         renderExplain();
@@ -21511,7 +21750,7 @@
         '<div class="gex-mf"><button class="gcfg-btn gex-b" onclick="grefEdModalClose()">Cancel</button>' +
         '<button class="gcfg-btn gex-b primary" id="gex-docommit" onclick="grefEdDoCommit()">Commit to job</button></div>');
     }
-    window.grefEdCommit = function () { edCommit(); };
+    window.grefEdCommit = function () { edMenuClose(); edCommit(); };
     window.grefEdDoCommit = function () {
       var fromFile = ED.src === 'file', btn = document.getElementById('gex-docommit');
       if (btn) { btn.disabled = true; btn.textContent = 'Loading\u2026'; }
@@ -21519,9 +21758,7 @@
       var name = fromFile ? (ED.file.name || 'job.nc') : 'scratch.nc';
       var body = { content: edOut(edText()), filename: name };
       if (fromFile && ED.file.path) body.sourceFile = ED.file.path;
-      var sent = edText();
       edPost('/api/gcode-files/load-temp', body).then(function () {
-        ED.file.jobText = fromFile ? sent : null;
         edAfterJobChange();
         edModalClose();
         ED.busy = false;
@@ -21533,10 +21770,10 @@
       });
     };
 
-    // ncSender has a new job: the View list reloads it next time
+    // ncSender has a new job: read back what it runs now
     function edAfterJobChange() {
-      state.gfile = { status: 'idle', name: '', lines: [] };
-      edJobStatus().catch(function () {});
+      ED.file.jobCopy = null;
+      edJobStatus().then(edReadCopy).catch(function () {});
       edSchedule(true);
       edDirtyChip();
       edNote();
@@ -21549,12 +21786,9 @@
           '<button class="gcfg-btn gex-b primary" onclick="grefEdModalClose();grefEdReload(true)">Reload</button></div>');
         return;
       }
-      state.gfile = { status: 'idle', name: '', lines: [] };
       ED.docs.file = null;
-      ED.file = { status: 'idle', path: null, name: '', saved: '', eol: '\n', note: '', newer: null, err: '' };
-      if (ED.cm && ED.src === 'file') ED.cm.swapDoc(edDoc('paste').copy(false));
+      ED.file = edNewFile();
       edOpenFile(true);
-      if (typeof loadGcodeFile === 'function') loadGcodeFile();
     };
 
     // Escape: close the editor's own pop-ups first, not the ncSender dialog
@@ -21821,9 +22055,9 @@
     function edMenuClose() {
       var m = document.getElementById('gex-menu');
       if (m) { m.style.display = 'none'; m.innerHTML = ''; }
-      ['gex-toolsbtn', 'gex-insbtn'].forEach(function (id) { var b = document.getElementById(id); if (b) b.classList.remove('on'); });
+      ['gex-toolsbtn', 'gex-insbtn', 'gex-savebtn'].forEach(function (id) { var b = document.getElementById(id); if (b) b.classList.remove('on'); });
     }
-    function edMenuOpen(btnId, html) {
+    function edMenuOpen(btnId, html, above) {
       var m = document.getElementById('gex-menu'), b = document.getElementById(btnId), host = document.getElementById('gref-body') || document.getElementById('gref-exwrap');
       if (!m || !b || !host) return;
       if (m.style.display !== 'none' && m.getAttribute('data-for') === btnId) { edMenuClose(); return; }
@@ -21835,7 +22069,8 @@
       var op = m.offsetParent || host, br = b.getBoundingClientRect(), hr = op.getBoundingClientRect();
       var left = Math.max(0, Math.min(br.left - hr.left, hr.width - m.offsetWidth - 4));
       m.style.left = left + 'px';
-      m.style.top = (br.bottom - hr.top + (op.scrollTop || 0) + 4) + 'px';
+      if (above) m.style.left = Math.max(0, br.right - hr.left - m.offsetWidth) + 'px';
+      m.style.top = ((above ? br.top - m.offsetHeight - 4 : br.bottom + 4) - hr.top + (op.scrollTop || 0)) + 'px';
       b.classList.add('on');
     }
     function edInchAtCursor() {
@@ -21843,6 +22078,7 @@
       return UNIT_WORD[st.units] === 'in';
     }
     window.grefEdToolsMenu = function () {
+      if (ED.cm && ED.cm.getOption('readOnly')) { edNeed(window.grefEdToolsMenu); return; }
       var it = function (id, label, hint) { return '<button class="gex-mi" onclick="grefEdTool(&quot;' + id + '&quot;)">' + esc(label) + '\u2026<small>' + esc(hint) + '</small></button>'; };
       edMenuOpen('gex-toolsbtn', '<div class="gex-mh">Change numbers (the selected lines, or the whole file)</div>' +
         it('feed', 'Scale feed rates', 'F \u00d7 %') + it('spindle', 'Set spindle speed', 'S') + it('zshift', 'Shift cut depths (deeper / shallower)', 'Z \u00b1') +
@@ -21852,6 +22088,7 @@
         '<button class="gex-mi" onclick="grefEdTool(&quot;dup&quot;)">Duplicate lines<small>Ctrl+D</small></button>');
     };
     window.grefEdInsertMenu = function () {
+      if (ED.cm && ED.cm.getOption('readOnly')) { edNeed(window.grefEdInsertMenu); return; }
       edLoadSettings().then(function (s) {
         var inch = edInchAtCursor();
         var h = '<div class="gex-mh">Inserted below the cursor line, in ' + (inch ? 'inches' : 'mm') + '</div>';
@@ -21997,7 +22234,7 @@
           } else { cx = x + (w.I || 0); cy = y + (w.J || 0); r = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)); }
           var a0 = Math.atan2(y - cy, x - cx), a1 = Math.atan2(ny - cy, nx - cx), sw = a1 - a0;
           if (st.motion === 2) { if (sw >= 0) sw -= 2 * Math.PI; } else if (sw <= 0) sw += 2 * Math.PI;
-          var steps = Math.max(2, Math.min(64, Math.ceil(Math.abs(sw) * Math.max(r, 1) / 2)));
+          var steps = Math.max(2, Math.min(64, Math.ceil(Math.abs(sw) * Math.max(r / 2, 5.7)))); // at most 10 degrees a step, so small arcs stay round zoomed in
           var px = x, py = y, pz = z;
           for (var s = 1; s <= steps; s++) {
             var a = a0 + sw * s / steps, qx = s === steps ? nx : cx + r * Math.cos(a), qy = s === steps ? ny : cy + r * Math.sin(a), qz = z + (nz - z) * s / steps;
@@ -22041,31 +22278,51 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, r.width, r.height);
       var b = P.box;
-      if (!(b.x1 >= b.x0)) { g.fillStyle = '#93a2b4'; g.font = '13px system-ui'; g.fillText('No moves to draw yet.', 12, 22); return; }
+      if (!(b.x1 >= b.x0)) { ED.pvMap = null; g.fillStyle = '#93a2b4'; g.font = '13px system-ui'; g.fillText('No moves to draw yet.', 12, 22); return; }
       var pad = 14, w = Math.max(b.x1 - b.x0, 0.001), h = Math.max(b.y1 - b.y0, 0.001);
-      var k = Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h);
-      var ox = pad + (r.width - 2 * pad - w * k) / 2 - b.x0 * k, oy = r.height - pad - (r.height - 2 * pad - h * k) / 2 + b.y0 * k;
-      ED.pvMap = { k: k, ox: ox, oy: oy };
+      var fit = Math.max(1e-6, Math.min((r.width - 2 * pad) / w, (r.height - 2 * pad) / h));
+      // pvView: where the user zoomed or dragged to (scale and middle, in mm);
+      // null shows the whole job. It belongs to one text, so another file starts whole.
+      if (ED.pvView && ED.pvView.doc !== ED.anDoc) ED.pvView = null;
+      var V = ED.pvView, s = P.seg, n = s.length / 6, i;
+      var sel0 = ED.cm ? ED.cm.getCursor('from').line : -1, sel1 = ED.cm ? ED.cm.getCursor('to').line : -1, last = -1;
+      for (i = 0; i < n && P.lineOf[i] <= sel1; i++) last = i;
+      if (V && ED.pvFollow && last >= 0) {
+        // the cursor moved to a line that is out of sight: bring it in
+        var tx = s[last * 6 + 3], ty = s[last * 6 + 4];
+        if (Math.abs(tx - V.cx) * V.k > r.width / 2 || Math.abs(ty - V.cy) * V.k > r.height / 2) { V.cx = tx; V.cy = ty; }
+      }
+      ED.pvFollow = false;
+      var k = V ? V.k : fit, cx = V ? V.cx : (b.x0 + b.x1) / 2, cy = V ? V.cy : (b.y0 + b.y1) / 2;
+      var ox = r.width / 2 - cx * k, oy = r.height / 2 + cy * k;
+      ED.pvMap = { k: k, ox: ox, oy: oy, fit: fit, cx: cx, cy: cy };
+      var fb = document.getElementById('gex-pvfit');
+      if (fb) fb.style.visibility = V ? '' : 'hidden';
       var X = function (v) { return ox + v * k; }, Y = function (v) { return oy - v * k; };
-      var s = P.seg, n = s.length / 6, i;
+      // draw only the part of a move that shows: zoomed in, a move can be
+      // hundreds of screens long, and dashing all of it is slow
+      var seg = function (i) {
+        var x0 = X(s[i * 6]), y0 = Y(s[i * 6 + 1]), dx = X(s[i * 6 + 3]) - x0, dy = Y(s[i * 6 + 4]) - y0, t0 = 0, t1 = 1, m = 6, t;
+        if (dx) { t = [(-m - x0) / dx, (r.width + m - x0) / dx]; t0 = Math.max(t0, Math.min(t[0], t[1])); t1 = Math.min(t1, Math.max(t[0], t[1])); }
+        else if (x0 < -m || x0 > r.width + m) return;
+        if (dy) { t = [(-m - y0) / dy, (r.height + m - y0) / dy]; t0 = Math.max(t0, Math.min(t[0], t[1])); t1 = Math.min(t1, Math.max(t[0], t[1])); }
+        else if (y0 < -m || y0 > r.height + m) return;
+        if (t0 > t1) return;
+        g.moveTo(x0 + dx * t0, y0 + dy * t0); g.lineTo(x0 + dx * t1, y0 + dy * t1);
+      };
       // work zero
       g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(X(0) - 8, Y(0)); g.lineTo(X(0) + 8, Y(0)); g.moveTo(X(0), Y(0) - 8); g.lineTo(X(0), Y(0) + 8); g.stroke();
       g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,140,0,0.55)'; g.beginPath();
-      for (i = 0; i < n; i++) if (!s[i * 6 + 5]) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
+      for (i = 0; i < n; i++) if (!s[i * 6 + 5]) seg(i);
       g.stroke(); g.setLineDash([]);
       g.strokeStyle = IS_LIGHT ? '#2E86C1' : '#56b6e6'; g.lineWidth = 1.2; g.beginPath();
-      for (i = 0; i < n; i++) if (s[i * 6 + 5]) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
+      for (i = 0; i < n; i++) if (s[i * 6 + 5]) seg(i);
       g.stroke();
       // the lines the cursor is on, and where the tool is then
       if (ED.cm) {
-        var a = ED.cm.getCursor('from').line, z = ED.cm.getCursor('to').line, lo = P.lineOf, last = -1;
         g.strokeStyle = IS_LIGHT ? '#111' : '#fff'; g.lineWidth = 3; g.beginPath();
-        for (i = 0; i < n; i++) {
-          if (lo[i] > z) break;
-          if (lo[i] >= a) { g.moveTo(X(s[i * 6]), Y(s[i * 6 + 1])); g.lineTo(X(s[i * 6 + 3]), Y(s[i * 6 + 4])); }
-          last = i;
-        }
+        for (i = 0; i <= last; i++) if (P.lineOf[i] >= sel0) seg(i);
         g.stroke();
         if (last >= 0) {
           g.fillStyle = '#10b981'; g.beginPath(); g.arc(X(s[last * 6 + 3]), Y(s[last * 6 + 4]), 5, 0, 2 * Math.PI); g.fill();
@@ -22084,7 +22341,72 @@
         var ex = x0 + t * dx - mx, ey = y0 + t * dy - my, d = ex * ex + ey * ey;
         if (d < bd) { bd = d; best = i; }
       }
-      if (best >= 0) edGoLine(P.lineOf[best]);
+      if (best >= 0) { edGoLine(P.lineOf[best]); ED.pvFollow = false; }
+    }
+    window.grefEdPvFit = function () { ED.pvView = null; edPvSoon(); };
+    // Show scale k with the job point (wx, wy) at (px, py) on the canvas
+    function edPvSet(k, wx, wy, px, py, cv) {
+      var M = ED.pvMap, b = ED.parsed && ED.parsed.box, r = cv.getBoundingClientRect();
+      if (!M || !b) return;
+      // zooming out stops at the whole job
+      if (k < M.k && k <= M.fit) { ED.pvView = null; edPvSoon(); return; }
+      k = Math.min(k, M.fit * 400);
+      var cx = wx + (r.width / 2 - px) / k, cy = wy - (r.height / 2 - py) / k;
+      // the middle stays on the job, so it can't be dragged out of sight
+      cx = Math.max(b.x0, Math.min(b.x1, cx)); cy = Math.max(b.y0, Math.min(b.y1, cy));
+      ED.pvView = { doc: ED.anDoc, k: k, cx: cx, cy: cy };
+      // the next event may come before the redraw
+      ED.pvMap = { k: k, fit: M.fit, cx: cx, cy: cy, ox: r.width / 2 - cx * k, oy: r.height / 2 + cy * k };
+      edPvSoon();
+    }
+    // wheel and pinch zoom, drag (one finger, two, or the mouse) moves; a tap still goes to the line
+    function edPvWire(cv) {
+      var pts = {}, moved = false, startX = 0, startY = 0, grip = null;
+      function at(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      // the middle of the fingers, how far apart they are, and what is under them
+      function hold() {
+        var ids = Object.keys(pts), M = ED.pvMap;
+        if (!ids.length || !M) return null;
+        var a = pts[ids[0]], b = pts[ids[1]] || a, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+        return { x: x, y: y, d: Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)), k: M.k, wx: (x - M.ox) / M.k, wy: (M.oy - y) / M.k };
+      }
+      cv.addEventListener('wheel', function (e) {
+        var M = ED.pvMap;
+        e.preventDefault();
+        if (!M) return;
+        var p = at(e), d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+        // a trackpad pinch arrives as small wheel steps with Ctrl
+        var f = Math.exp(-Math.max(-2400, Math.min(2400, d)) * (e.ctrlKey && Math.abs(d) < 50 ? 0.01 : 0.002));
+        edPvSet(M.k * f, (p.x - M.ox) / M.k, (M.oy - p.y) / M.k, p.x, p.y, cv);
+      }, { passive: false });
+      cv.addEventListener('pointerdown', function (e) {
+        if (!Object.keys(pts).length) { moved = false; startX = e.clientX; startY = e.clientY; } else moved = true;
+        if (Object.keys(pts).length > 1) return;
+        pts[e.pointerId] = at(e);
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+        grip = hold();
+      });
+      cv.addEventListener('pointermove', function (e) {
+        if (!pts[e.pointerId]) return;
+        pts[e.pointerId] = at(e);
+        if (!moved) {
+          if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 8) return;
+          moved = true;
+          cv.style.cursor = 'grabbing';
+        }
+        var h = hold();
+        if (!h || !grip) return;
+        edPvSet(grip.d > 10 && h.d > 0 ? grip.k * h.d / grip.d : ED.pvMap.k, grip.wx, grip.wy, h.x, h.y, cv);
+      });
+      var end = function (e) {
+        if (!pts[e.pointerId]) return;
+        delete pts[e.pointerId];
+        grip = hold();
+        cv.style.cursor = '';
+      };
+      cv.addEventListener('pointerup', end);
+      cv.addEventListener('pointercancel', end);
+      cv.onclick = function (e) { if (!moved) edPvClick(e); };
     }
     // the job against the machine's travel ($130-$132), from the current work zero
     function edTravel() {
@@ -22126,7 +22448,11 @@
     /* ---------- Run from line ---------- */
     // only when the editor holds exactly what ncSender runs, so line numbers match
     function edMatchesJob() {
-      return ED.on && ED.src === 'file' && ED.cm && typeof ED.file.jobText === 'string' && ED.cm.getValue('\n') === ED.file.jobText;
+      if (!ED.on || ED.src !== 'file' || !ED.cm || ED.file.status !== 'ready' || ED.file.jobCopy === null) return false;
+      var c = ED.jobMatch, lines = edLines(), copy = ED.file.jobCopy;
+      if (!c || c.lines !== lines || c.copy !== copy)
+        c = ED.jobMatch = { lines: lines, copy: copy, same: lines.join('\n').trimEnd() === copy.trimEnd() };
+      return c.same;
     }
     function edRunBtn() {
       var b = document.getElementById('gex-run');
@@ -22135,7 +22461,8 @@
       b.disabled = !ok;
       b.innerHTML = '&#9654; Run from line <b>' + (ED.cm.getCursor().line + 1) + '</b>';
       b.title = ok ? 'Start the job at the cursor line: the Explorer shows how it will resume before anything moves'
-        : ED.job.locked ? 'A job is running' : 'Commit to job or Save first, so ncSender runs what you see here';
+        : ED.job.locked ? 'A job is running'
+        : !edDirty() ? 'ncSender runs a different copy of this file, so the line numbers may not match' : 'Commit to job or Save first, so ncSender runs what you see here';
     }
     window.grefEdRun = function () {
       if (!edMatchesJob()) return;
@@ -22201,6 +22528,7 @@
       fetch(apiBase() + '/api/gcode-files/file?path=' + encodeURIComponent(edHistDir(ED.hist.path) + x.file)).then(edJson).then(function (j) {
         var text = String(j.content !== undefined ? j.content : j.Content || '').replace(/\r\n?/g, '\n');
         if (restore) {
+          if (ED.cm.getOption('readOnly')) { edNeed(function () { window.grefEdHist(i, restore); }); return; }
           var cm = ED.cm, last = cm.lastLine();
           cm.replaceRange(text, { line: 0, ch: 0 }, { line: last, ch: cm.getLine(last).length }, '+gexrestore');
           edToast('Restored the version from ' + new Date(x.at).toLocaleString() + '. Save to keep it, or Undo.');
@@ -22216,6 +22544,8 @@
     /* ================= end of G-code Editor tools ================= */
 
 
+    // The editor draws this tab. What follows is the plain, read-only list
+    // it falls back to when CodeMirror can't be loaded.
     function renderExplain() {
       var body = document.getElementById('gref-body');
       if (ED.on) { edRender(body); return; }
@@ -22237,9 +22567,9 @@
       html += '<div style="display:flex;border-bottom:1px solid var(--color-border,#333a45)">' +
               seg('file', 'Loaded file', state.src === 'file') +
               seg('paste', 'Scratch pad', state.src === 'paste') +
-              '<button id="gref-editbtn" onclick="grefEdit(true)" title="Edit this G-code: find and replace, save, or send it to ncSender as the job" ' +
-              'style="flex:0 0 auto;padding:6px 14px !important;font-size:0.75rem;cursor:pointer;border:none;border-left:1px solid var(--color-border,#333a45);' +
-              'border-radius:0;background:transparent !important;color:var(--color-accent,#10b981) !important;font-weight:600">&#9998; Edit</button></div>';
+              '</div>' +
+              '<div class="gex-note">The editor couldn\u2019t start (' + esc(ED.libErr) + '), so this is a read-only list. ' +
+              '<a href="#" onclick="grefEdRetry();return false" style="color:var(--color-accent,#10b981)">Try again</a></div>';
 
       var isPaste = state.src === 'paste';
       var g = state.gfile;
@@ -22530,8 +22860,10 @@
         var fileIdx = startLine === null || startLine === undefined ? null : startLine + li;
         var numHtml = fileIdx === null ? '' :
           '<span style="color:var(--color-text-secondary,#9aa4b2);font-weight:400;margin-right:10px;user-select:none">' + (fileIdx + 1) + '</span>';
-        var mapBtn = (fileIdx === null || state.src !== 'file' || (ED.on && !edMatchesJob())) ? '' :
-          '<button onclick="event.stopPropagation();grefOpenInNavigator(' + fileIdx + ')" ' +
+        // the Explorer shows the copy ncSender runs, which may be numbered differently
+        var jobIdx = fileIdx === null || state.src !== 'file' ? -1 : ED.on ? edToJob(fileIdx) : fileIdx;
+        var mapBtn = jobIdx < 0 ? '' :
+          '<button onclick="event.stopPropagation();grefOpenInNavigator(' + jobIdx + ')" ' +
           'title="Show this line on the Explorer map" ' +
           'style="float:right;background:transparent;border:1px solid var(--color-border,#333a45);' +
           'color:var(--color-accent,#10b981);border-radius:4px;padding:1px 8px;cursor:pointer;font-size:0.7rem;margin-left:8px">' +
@@ -27346,6 +27678,7 @@
         state.paste.text = data.initialExplain;
         state.paste.lines = data.initialExplain.split(/\r?\n/);
         state.gsel = { anchor: 0, from: 0, to: state.paste.lines.length - 1 };
+        state.pasteAll = true;
         delete tabScroll.explain;
         redraw = true;
       } else if (data && (data.initialQuery || data.entry === 'blank')) {
@@ -27365,7 +27698,8 @@
       // catch up with anything that changed while closed
       loadMachineSettings();
       refreshGcodeFile();
-      if (ED.on && ED.cm && state.tab === 'explain') { ED.cm.refresh(); if (state.src === 'file') edOpenFile(false); edStartPoll(); }
+      ED.file.stale = true;
+      if (ED.on && ED.cm && state.tab === 'explain') { ED.cm.refresh(); if (state.src === 'file') edOpenFile(false); }
       try { window.dispatchEvent(new Event('gcode-explorer-resume')); } catch (e) {}
       try { window.dispatchEvent(new Event('resize')); } catch (e) {}
       if (state.tab === 'reference' && se) se.focus();

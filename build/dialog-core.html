@@ -234,7 +234,7 @@
   .plugin-dialog-container.gex-full .gref { width: auto !important; max-width: none !important; height: auto !important;
     flex: 1 1 auto; min-height: 0; }
 
-  /* --- G-code Editor (Edit mode; build/editor.js) --- */
+  /* --- G-code Editor (build/editor.js) --- */
   .gex-edit { position: relative; }
   .gex-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px;
     border-bottom: 1px solid var(--color-border, #333a45); font-size: 0.8rem; }
@@ -243,8 +243,22 @@
   .gref .gcfg-btn.gex-b.on, .gref .gcfg-btn.gex-tog.on { background: rgba(16,185,129,0.16) !important;
     border-color: var(--color-accent, #10b981) !important; color: var(--color-accent, #10b981) !important; }
   .gex-seg { display: inline-flex; }
-  .gex-seg .gcfg-btn.gex-b:first-child { border-radius: 6px 0 0 6px !important; border-right: none !important; }
-  .gex-seg .gcfg-btn.gex-b:last-child { border-radius: 0 6px 6px 0 !important; cursor: default; }
+  /* the two share one line: they overlap by it, with the chosen one on top so its outline is whole */
+  .gex-seg .gcfg-btn.gex-b { position: relative; }
+  .gex-seg .gcfg-btn.gex-b.on { z-index: 1; }
+  .gex-seg .gcfg-btn.gex-b:first-child { border-radius: 6px 0 0 6px !important; }
+  .gex-seg .gcfg-btn.gex-b + .gcfg-btn.gex-b { margin-left: -1px !important; }
+  .gex-seg .gcfg-btn.gex-b:last-child { border-radius: 0 6px 6px 0 !important; }
+  .gref .gcfg-btn.gex-b.gex-off { opacity: 0.45 !important; }
+  .gref .gcfg-btn.gex-b.gex-flat:not(.on) { background: transparent !important; border-color: transparent !important; }
+  .gref .gcfg-btn.gex-b.gex-flat:not(.on):hover:not(:disabled) { background: var(--color-surface-muted, #232a33) !important; }
+  .gex-seg .gcfg-btn.gex-b:only-child { border-radius: 6px !important; }
+  .gex-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--color-text-secondary, #9aa4b2); opacity: 0.3; flex: none; }
+  .gex-grow { flex: 1 1 0; }
+  #gex-name { margin-left: 6px; }
+  #gex-reload { padding: 5px 7px !important; }
+  .gex-status input { width: 64px; padding: 2px 6px; font: inherit; text-align: center; background: var(--color-surface, #1a2027);
+    color: var(--color-text-primary, #e8eaed); border: 1px solid var(--color-border, #333a45); border-radius: 4px; }
   .gex-name { font-weight: 600; color: var(--color-text-primary, #e8eaed); min-width: 0; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
   .gex-dim { color: var(--color-text-secondary, #9aa4b2); font-weight: 400; }
@@ -262,7 +276,12 @@
   .gex-in:focus { outline: none; border-color: var(--color-accent, #10b981); }
   .gex-fc { font-size: 0.72rem; color: var(--color-text-secondary, #9aa4b2); min-width: 70px; text-align: right; }
   .gex-status { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 4px 10px; font-size: 0.72rem;
-    color: var(--color-text-secondary, #9aa4b2); border-top: 1px solid var(--color-border, #333a45); }
+    color: var(--color-text-secondary, #9aa4b2); }
+  /* one row, always the same height: the status text is cut off before the buttons move */
+  .gex-foot .gex-status { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .gex-foot .gex-status > * > *, .gex-foot .gex-status > label { flex: none; }
+  .gex-foot { display: flex; align-items: center; border-top: 1px solid var(--color-border, #333a45); }
+  .gex-savebar { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; padding: 6px 8px; }
   .gex-status b { color: var(--color-text-primary, #e8eaed); font-weight: 600; }
   .gex-pbcount { text-decoration: none; }
   .gex-keys { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; padding: 6px;
@@ -309,7 +328,7 @@
     background: transparent !important; color: var(--color-text-primary, #e8eaed) !important; border: none !important; border-radius: 0 !important; cursor: pointer; }
   .gref .gex-fold.on { background: rgba(16,185,129,0.18) !important; color: var(--color-accent, #10b981) !important; font-weight: 600; }
   .gex-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--color-text-secondary, #9aa4b2); margin-bottom: 6px; }
-  .gex-toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; max-width: 80%;
+  .gex-toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); z-index: 60; max-width: 80%;
     padding: 8px 14px; border-radius: 8px; background: #10372b; border: 1px solid var(--color-accent, #10b981);
     color: #e8eaed; font-size: 0.82rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
   .gex-toast.bad { background: #3a1a1f; border-color: #f87171; }
@@ -333,6 +352,10 @@
     font-size: 0.84rem !important; font-weight: 500; cursor: pointer; }
   .gref .gex-mi:hover { background: var(--color-surface-muted, #232a33) !important; }
   .gref .gex-mi small { margin-left: auto; color: var(--color-text-secondary, #9aa4b2); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.72rem; }
+  .gref .gex-mi:disabled { opacity: .45 !important; cursor: default; background: transparent !important; }
+  .gex-mi2 b { font-weight: 600; } .gex-mi2 span { flex: 1; min-width: 0; }
+  .gex-mi2 kbd { float: right; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.72rem; color: var(--color-text-secondary, #9aa4b2); }
+  .gex-mi2 i { display: block; margin-top: 2px; font-style: normal; font-weight: 400; font-size: 0.74rem; line-height: 1.35; color: var(--color-text-secondary, #9aa4b2); }
   .gref .gex-mi.gex-mlink { color: var(--color-accent, #10b981) !important; }
   .gex-vrow { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--color-border, #333a45); font-size: 0.82rem; }
   .gex-vrow > div { flex: 1; min-width: 0; } .gex-vrow small { display: block; color: var(--color-text-secondary, #9aa4b2); font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -353,7 +376,7 @@
   .gex-pvkey i.rap { border-top: 2px dashed rgba(255,140,0,0.8); } .gex-pvkey i.cur { border-top: 3px solid #fff; }
   .gref .gex-pvtog { background: transparent !important; border: none !important; padding: 4px 6px !important; color: var(--color-accent, #10b981) !important;
     font-size: 0.76rem !important; font-weight: 600; cursor: pointer; border-radius: 4px !important; }
-  .gex-pvcv { flex: 1 1 auto; min-height: 0; width: 100%; display: block; cursor: crosshair; }
+  .gex-pvcv { flex: 1 1 auto; min-height: 0; width: 100%; display: block; cursor: crosshair; touch-action: none; }
   .gex-travel { padding: 4px 10px 6px; font-size: 0.74rem; color: var(--color-text-secondary, #9aa4b2); }
   .gex-tok { color: #10b981; } .gex-tbad { color: #e3b341; font-weight: 600; }
   #gref-root .CodeMirror-foldgutter { width: 14px; }
@@ -597,6 +620,7 @@
       state.paste.text = DATA.initialExplain;
       state.paste.lines = DATA.initialExplain.split(/\r?\n/);
       state.gsel = { anchor: 0, from: 0, to: state.paste.lines.length - 1 };
+      state.pasteAll = true;
     }
 
     /* ---------------- controller cross-check ----------------
@@ -1360,6 +1384,7 @@
     }
 
     function updateExout() {
+      if (ED.on && ED.cm) { edDefNow(); edSchedule(true); return; }
       var el = document.getElementById('gref-exout');
       if (el) el.innerHTML = renderExplainOutput(state.explainText, exStartLine());
       updateJumpInput();
@@ -1409,14 +1434,15 @@
       state.pendingJump = n;
       render();
       // if the file is already loaded, jump immediately; otherwise
-      // renderExplain consumes pendingJump once the load lands
-      if (state.gfile.status === 'ready') {
+      // renderExplain (or the editor) consumes pendingJump once the load lands
+      if (!ED.on && state.gfile.status === 'ready') {
         state.pendingJump = null;
         window.grefJump(String(n));
       }
     };
 
     window.grefExFocus = function (idx, el) {
+      if (ED.on) edSpot(idx);
       state.gfocus = idx;
       applySelectionHighlights();
       scrollToLine(idx);
@@ -1487,6 +1513,8 @@
 
     /*__EDITOR_JS__*/
 
+    // The editor draws this tab. What follows is the plain, read-only list
+    // it falls back to when CodeMirror can't be loaded.
     function renderExplain() {
       var body = document.getElementById('gref-body');
       if (ED.on) { edRender(body); return; }
@@ -1508,9 +1536,9 @@
       html += '<div style="display:flex;border-bottom:1px solid var(--color-border,#333a45)">' +
               seg('file', 'Loaded file', state.src === 'file') +
               seg('paste', 'Scratch pad', state.src === 'paste') +
-              '<button id="gref-editbtn" onclick="grefEdit(true)" title="Edit this G-code: find and replace, save, or send it to ncSender as the job" ' +
-              'style="flex:0 0 auto;padding:6px 14px !important;font-size:0.75rem;cursor:pointer;border:none;border-left:1px solid var(--color-border,#333a45);' +
-              'border-radius:0;background:transparent !important;color:var(--color-accent,#10b981) !important;font-weight:600">&#9998; Edit</button></div>';
+              '</div>' +
+              '<div class="gex-note">The editor couldn\u2019t start (' + esc(ED.libErr) + '), so this is a read-only list. ' +
+              '<a href="#" onclick="grefEdRetry();return false" style="color:var(--color-accent,#10b981)">Try again</a></div>';
 
       var isPaste = state.src === 'paste';
       var g = state.gfile;
@@ -1801,8 +1829,10 @@
         var fileIdx = startLine === null || startLine === undefined ? null : startLine + li;
         var numHtml = fileIdx === null ? '' :
           '<span style="color:var(--color-text-secondary,#9aa4b2);font-weight:400;margin-right:10px;user-select:none">' + (fileIdx + 1) + '</span>';
-        var mapBtn = (fileIdx === null || state.src !== 'file' || (ED.on && !edMatchesJob())) ? '' :
-          '<button onclick="event.stopPropagation();grefOpenInNavigator(' + fileIdx + ')" ' +
+        // the Explorer shows the copy ncSender runs, which may be numbered differently
+        var jobIdx = fileIdx === null || state.src !== 'file' ? -1 : ED.on ? edToJob(fileIdx) : fileIdx;
+        var mapBtn = jobIdx < 0 ? '' :
+          '<button onclick="event.stopPropagation();grefOpenInNavigator(' + jobIdx + ')" ' +
           'title="Show this line on the Explorer map" ' +
           'style="float:right;background:transparent;border:1px solid var(--color-border,#333a45);' +
           'color:var(--color-accent,#10b981);border-radius:4px;padding:1px 8px;cursor:pointer;font-size:0.7rem;margin-left:8px">' +
@@ -2831,6 +2861,7 @@
         state.paste.text = data.initialExplain;
         state.paste.lines = data.initialExplain.split(/\r?\n/);
         state.gsel = { anchor: 0, from: 0, to: state.paste.lines.length - 1 };
+        state.pasteAll = true;
         delete tabScroll.explain;
         redraw = true;
       } else if (data && (data.initialQuery || data.entry === 'blank')) {
@@ -2850,7 +2881,8 @@
       // catch up with anything that changed while closed
       loadMachineSettings();
       refreshGcodeFile();
-      if (ED.on && ED.cm && state.tab === 'explain') { ED.cm.refresh(); if (state.src === 'file') edOpenFile(false); edStartPoll(); }
+      ED.file.stale = true;
+      if (ED.on && ED.cm && state.tab === 'explain') { ED.cm.refresh(); if (state.src === 'file') edOpenFile(false); }
       try { window.dispatchEvent(new Event('gcode-explorer-resume')); } catch (e) {}
       try { window.dispatchEvent(new Event('resize')); } catch (e) {}
       if (state.tab === 'reference' && se) se.focus();

@@ -40,6 +40,10 @@ const server = http.createServer((req, res) => {
   if (req.url === '/api/settings') return j({ unitsPreference: 'metric', safeZHeight: -5 });
   if (req.url === '/api/gcode-files/current/download') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end(FILE); }
   if (req.url === '/api/server-state') { stateCalls++; return j({ machineState: { WPos: '1,2,3', status: 'Idle' } }); }
+  if (req.url.startsWith('/api/plugins/com.cncdocs.gcode-reference/icon')) {
+    const f = new URL(req.url, 'http://x').searchParams.get('file') || 'icon.png';
+    res.writeHead(200); return res.end(fs.readFileSync(path.join(REPO, f)));
+  }
   if (req.url.startsWith('/api/')) return j({}, 404);
   res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(HOST);
 });
@@ -74,7 +78,8 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   // G-code tab: paste code and scroll it
   await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(150);
   await p.evaluate(() => grefSetSrc('paste')); await p.waitForTimeout(100);
-  await p.fill('#gref-paste', Array.from({ length: 200 }, (_, i) => 'G1 X' + i + ' F500').join('\n')); await p.waitForTimeout(300);
+  await p.waitForSelector('#gex-slot .CodeMirror');
+  await p.evaluate(() => { const cm = document.querySelector('#gex-slot .CodeMirror').CodeMirror; cm.setValue(Array.from({ length: 200 }, (_, i) => 'G1 X' + i + ' F500').join('\n')); cm.execCommand('selectAll'); }); await p.waitForTimeout(700);
   await p.evaluate(() => { var el = document.getElementById('gref-exout'); if (el) el.scrollTop = 600; }); await p.waitForTimeout(150);
   const exScroll = await p.evaluate(() => document.getElementById('gref-exout').scrollTop);
   // back to Reference: query and scroll still there
@@ -82,7 +87,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   let r = await p.evaluate(() => ({ q: document.getElementById('gref-search').value, top: document.getElementById('gref-reflist').scrollTop }));
   check('tab switch keeps reference search + scroll', r.q === 'probe' && r.top === 400, r);
   await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(200);
-  r = await p.evaluate(() => ({ paste: document.getElementById('gref-paste').value.split('\n').length, top: document.getElementById('gref-exout').scrollTop }));
+  r = await p.evaluate(() => ({ paste: document.querySelector('#gex-slot .CodeMirror').CodeMirror.lineCount(), top: document.getElementById('gref-exout').scrollTop }));
   check('tab switch keeps pasted code + scroll', r.paste === 200 && r.top === exScroll && exScroll > 0, [r, exScroll]);
 
   // ---- Explorer: select a line ----
@@ -139,7 +144,7 @@ const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '
   await closeX(); await open(buildDialogHTML({ initialTab: 'reference', entry: 'blank' }));
   check('?? clears the search', (await p.inputValue('#gref-search')) === '', await p.inputValue('#gref-search'));
   await closeX(); await open(buildDialogHTML({ initialTab: 'explain', initialExplain: 'G0 X1 Y2' }));
-  r = await p.evaluate(() => ({ tab: document.getElementById('gref-paste') && document.getElementById('gref-paste').value }));
+  r = await p.evaluate(() => ({ tab: document.querySelector('#gex-slot .CodeMirror').CodeMirror.getValue() }));
   check('??G0 X1 Y2 opens the G-code tab with that line', r.tab === 'G0 X1 Y2', r);
   // ---- backdrop click closes; a lookup that replaces an open dialog (no rescue) still adopts ----
   await p.evaluate(() => { var bd = document.querySelector('.plugin-dialog-backdrop'); bd.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await p.waitForTimeout(150);
