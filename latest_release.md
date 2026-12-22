@@ -3,7 +3,7 @@
 ### 👀 The G-code Editor opens ready to read, and editing is one tap away
 The preview map, definitions, problems and outline are there as soon as you open the tab. You no longer have to press Edit to see them.
 
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bbcbf686d22f0abee6f651b89b63686ee4e61a49/.github/release-images/v2.3.1-editor-view.png" width="720" alt="The G-code Editor in View: the editing tools are grey, with the preview map and definitions beside the code">
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/a50c13034632cf4f2b5006bbd3c38ff15e45d7cb/.github/release-images/v2.3.1-editor-view.png" width="720" alt="The G-code Editor in View: the editing tools are grey, with the preview map and definitions beside the code">
 
 - **It opens in View**, with the editing tools greyed out, so nothing can change by accident.
 - **View and Edit are the same screen.** Nothing moves or changes size when you switch.
@@ -18,7 +18,7 @@ The preview map, definitions, problems and outline are there as soon as you open
 - While you're zoomed in, moving the cursor to a line that's out of sight brings it into view.
 
 ### 🧹 A tidier set of buttons
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/bbcbf686d22f0abee6f651b89b63686ee4e61a49/.github/release-images/v2.3.1-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with the Save menu open at the lower right of the code">
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/a50c13034632cf4f2b5006bbd3c38ff15e45d7cb/.github/release-images/v2.3.1-editor-portrait.png" width="360" alt="The G-code Editor on a portrait screen, with the Save menu open at the lower right of the code">
 
 - **One Save button**, at the lower right of the code, next to the note that says whether your changes are saved. Tap it to pick **Save**, **Save as** or **Commit to job**; each says what it does. `Ctrl+S` goes straight to Save.
 - **Two rows at the top instead of three:** which file is open and View / Edit, then the tools.
