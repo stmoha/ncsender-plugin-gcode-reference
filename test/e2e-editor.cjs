@@ -134,6 +134,10 @@ function check(name, ok, info) { if (!ok) failed++; console.log((ok ? 'PASS ' : 
   const boxes = () => p.evaluate(() => ['gref-leftpane', 'gex-slot', 'gex-pv', 'gref-exout', 'gex-bar1', 'gex-bar2', 'gex-commit'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(','); }).join(' | '));
   let u = await ui();
   check('opens in View, in the same layout, with the editing tools grey', u.view && !u.edit && u.toolsbtn === 'grey' && u.insbtn === 'grey' && u.keysbtn === 'grey' && u.findbtn === 'on', u);
+  const outline = () => p.evaluate(() => [...document.querySelectorAll('.gex-seg .on')].map(b => { const c = getComputedStyle(b), r = b.getBoundingClientRect();
+    return ['Top', 'Right', 'Bottom', 'Left'].every(s => c['border' + s + 'Width'] === '1px' && c['border' + s + 'Color'] === c.borderTopColor) &&
+      document.elementFromPoint(r.right - 0.5, r.y + r.height / 2) === b && document.elementFromPoint(r.left + 0.5, r.y + r.height / 2) === b; }));
+  check('the chosen button of each pair is outlined on all four sides', JSON.stringify(await outline()) === '[true,true]', await outline());
   check('grey tools look grey', (await p.evaluate(() => getComputedStyle(document.getElementById('gex-toolsbtn')).opacity)) === '0.45');
   check('Save, Save as and Commit sit at the lower right of the code', await p.evaluate(() => { const c = document.getElementById('gex-commit').getBoundingClientRect(), s = document.getElementById('gex-slot').getBoundingClientRect(); return c.top >= s.bottom && s.right - c.right < 20; }));
   check('Save, Save as and Commit are off until something changes', u.save === 'disabled' && u.saveas === 'disabled' && u.commit === 'disabled', u);
