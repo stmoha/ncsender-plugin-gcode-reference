@@ -102,7 +102,10 @@ const server = http.createServer((req, res) => {
   if (req.url === '/api/gcode-job/status') return j({ currentFile: FILE_NAME });
   // machine position in mm (what grblHAL reports); the spindle marker sits here
   if (req.url === '/api/server-state') return j({ machineState: { WPos: FILE_ARG ? '0.000,0.000,15.240' : '58.000,66.000,1.000', status: 'Idle' } });
-  if (req.url.startsWith('/api/plugins/com.cncdocs.gcode-reference/icon')) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(fs.readFileSync(path.join(REPO, 'icon.png'))); }
+  if (req.url.startsWith('/api/plugins/com.cncdocs.gcode-reference/icon')) {
+    const f = new URL(req.url, 'http://x').searchParams.get('file') || 'icon.png';
+    res.writeHead(200); return res.end(fs.readFileSync(path.join(REPO, f)));
+  }
   if (req.url.startsWith('/api/')) return j({}, 404);
   res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(HOST);
 });
@@ -130,12 +133,12 @@ const server = http.createServer((req, res) => {
   if (ONLY.includes('gcode')) {
     await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(400);
     await p.evaluate(() => grefSetSrc('file'));
-    await p.waitForFunction(() => /\S/.test((document.getElementById('gref-filelist') || {}).innerText || ''), null, { timeout: 60000 });
+    await p.waitForFunction(() => /\S/.test((document.getElementById('gex-name') || {}).textContent || ''), null, { timeout: 60000 });
     await p.waitForTimeout(FILE.length > 1e6 ? 2500 : 600);
-    await p.evaluate(([a, z]) => { grefLineClick({ shiftKey: false }, a); grefLineClick({ shiftKey: true }, z); }, [L0 - 1, L1 - 1]);
+    await p.evaluate(([a, z]) => { grefEdGoto((a + 1) + '-' + (z + 1)); }, [L0 - 1, L1 - 1]);
     await p.waitForTimeout(800);
     // a few lines of context above the selection; definitions from the top
-    await p.evaluate((a) => { const el = document.getElementById('gref-filelist'); el.scrollTop = Math.max(0, (a - 6) * 20.2);
+    await p.evaluate((a) => { const cm = document.querySelector('#gex-slot .CodeMirror').CodeMirror; cm.scrollTo(null, cm.heightAtLine(Math.max(0, a - 6), 'local'));
       const o = document.getElementById('gref-exout'); if (o) o.scrollTop = 0; }, L0 - 1);
     await p.waitForTimeout(300);
     files.push(await shot('gcode-modes'));

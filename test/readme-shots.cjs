@@ -95,13 +95,14 @@ const server = http.createServer((req, res) => {
   await new Promise(r => server.listen(0, r));
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   const b = await chromium.launch();
-  const open = async (width, height) => {
+  const open = async (width, height, edit = true) => {
     const p = await b.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     await p.goto(base);
     await p.evaluate(h => { const c = document.getElementById('content'); c.innerHTML = h;
       c.querySelectorAll('script').forEach(o => { const n = document.createElement('script'); n.textContent = o.textContent; o.parentNode.replaceChild(n, o); }); }, cfg);
     await p.waitForTimeout(400); await p.evaluate(() => grefSwitchTab('explain')); await p.waitForTimeout(400);
-    await p.click('#gref-editbtn'); await p.waitForSelector('#gex-slot .CodeMirror'); await p.waitForTimeout(1200);
+    await p.waitForSelector('#gex-slot .CodeMirror'); await p.waitForTimeout(1200);
+    if (edit) await p.click('#gex-editon');
     return p;
   };
   // select lines a..z (1-based) with the cursor at the start, scrolled so a few lines show above

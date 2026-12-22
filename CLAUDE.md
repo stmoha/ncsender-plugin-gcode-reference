@@ -4,8 +4,9 @@ An ncSender plugin (`com.cncdocs.gcode-reference`, called "G-code & grblHAL
 Reference" before 2.0.0) made with Stefan (GitHub `stmoha`). It has five tabs:
 - **Reference:** G/M codes, `$` commands and numbered settings for grblHAL,
   Grbl 1.1 and FluidNC.
-- **G-code Editor:** View explains the loaded file or the scratch pad line by
-  line; Edit is a CodeMirror 5 editor with tools, save and commit (2.3.0).
+- **G-code Editor:** a CodeMirror 5 editor on the loaded file or the scratch pad,
+  with definitions, preview, tools, save and commit. View and Edit are one
+  layout (2.3.1); View only makes it read-only.
 - **Explorer:** a 2D toolpath map with line checks and jogging. It was merged in
   from the retired G-code Navigator plugin at 2.0.0.
 - **NC Manual** and **Settings.**
@@ -163,21 +164,29 @@ committed. Never edit them; rebuild after every source change.
     machine.
   - Controller: `loadMachineSettings`. Shortcut setting: `initShortcut`.
   - One live instance: `rescue`/`adopt`, near the end.
-- `build/editor.js` is the G-code Editor's Edit mode, pasted by the build into
+- `build/editor.js` is the G-code Editor, pasted by the build into
   dialog-core's script at `/*__EDITOR_JS__*/`, so it shares `state`,
   `renderExplainOutput`, `modalAt` and friends. Everything is `ED.*` / `ed*`.
   - CodeMirror 5.65.21 lives unchanged in `vendor/codemirror/` (the registry
     bot approves files identical to npm). It is fetched through
-    `/api/plugins/<id>/icon?file=vendor/...` on first Edit and run as script
+    `/api/plugins/<id>/icon?file=vendor/...` when the tab first opens and run as script
     text with `define`/`exports` hidden.
   - It edits the file from `job.sourceFile` (`/api/gcode-files/file`), never
     `current/download`, which other plugins may have changed on load.
+  - `ED.edit[src]` is View/Edit (a file opens in View, the scratch pad in Edit).
+    Anything that changes the text must go through `edNeed`, which asks to turn
+    editing on; `edButtons` greys and disables the buttons.
+  - Switching View/Edit must not move or resize anything (`e2e-editor` checks).
+  - `edFromJob`/`edToJob` translate line numbers between the editor's original
+    and the copy ncSender runs, which the Explorer shows.
+  - If CodeMirror can't load, `ED.on` goes off and `renderExplain` draws the old
+    read-only list. Suites whose mock has no `vendor/` files test that list.
   - Save keeps the old version in `.gcode-explorer/history/<path>/` (dot folders
     are hidden from ncSender's file list), last 10, with `index.json`.
   - Snippets are in the plugin settings (`snippets`); ncSender stores those
     whole, so always write through `pluginSettingsSave` (read, merge, PUT).
   - Run from line is on only when the editor text equals what ncSender runs
-    (`ED.file.jobText`); it hands over to the Explorer's start-from-line check.
+    (`edMatchesJob`, against `ED.file.jobCopy`); it hands over to the Explorer's start-from-line check.
 - Full screen: `applyTabWidth` adds `gex-full` to ncSender's dialog container,
   which hides ncSender's title bar for ours (`.gref-brandbar`, `grefClose`
   presses ncSender's hidden ✕ so `rescue` runs). `rescue` removes the class.

@@ -42,6 +42,10 @@ const server = http.createServer((req, res) => {
   if (req.url === '/api/gcode-job/status') return j({ currentFile: 'fixture-labels.nc' });
   if (req.url === '/api/server-state') return j({ machineState: { WPos: '0,0,5', status: 'Idle' } });
   if (req.url === '/api/gcode-job/analyze-line') return j({ lineNumber: 5, state: { units: 'G21' }, resumeSequence: ['G53 G0 Z-5'], warnings: [] });
+  if (req.url.startsWith('/api/plugins/com.cncdocs.gcode-reference/icon')) {
+    const f = new URL(req.url, 'http://x').searchParams.get('file') || 'icon.png';
+    res.writeHead(200); return res.end(fs.readFileSync(path.join(REPO, f)));
+  }
   if (req.url.startsWith('/api/')) return j({}, 404);
   res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(HOST);
 });
@@ -84,12 +88,12 @@ let fails = 0; const check = (n, ok, d) => { console.log((ok ? 'PASS ' : 'FAIL '
   // rotate to landscape: side by side again, horizontal split untouched
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(300);
   let L = await panes();
-  check('landscape G-code: side by side', L.rx > L.lx + L.lw - 2 && Math.abs(L.ly - L.ry) < 60, L);
+  check('landscape G-code: side by side', L.rx > L.lx + L.lw - 2 && L.ry < L.ly + L.lh, L);
   check('landscape G-code: divider resizes left/right', L.cur === 'col-resize', L.cur);
   const wrapW = await p.evaluate(() => document.getElementById('gref-exwrap').getBoundingClientRect().width);
-  check('landscape G-code: file pane keeps its 42% share', Math.abs(L.lw / wrapW - 0.42) < 0.02, L.lw / wrapW);
-  await p.mouse.move(L.dx, L.dy); await p.mouse.down(); await p.mouse.move(L.dx + 200, L.dy, { steps: 5 }); await p.mouse.up();
-  let L2 = await panes(); check('landscape G-code: mouse drag still works', L2.lw > L.lw + 150, [L.lw, L2.lw]);
+  check('landscape G-code: file pane keeps its 62% share', Math.abs(L.lw / wrapW - 0.62) < 0.02, L.lw / wrapW);
+  await p.mouse.move(L.dx, L.dy); await p.mouse.down(); await p.mouse.move(L.dx - 200, L.dy, { steps: 5 }); await p.mouse.up();
+  let L2 = await panes(); check('landscape G-code: mouse drag still works', L2.lw < L.lw - 150, [L.lw, L2.lw]);
   f = await fits(); check('landscape: plugin fills the screen', f.h === f.vh && f.w === f.vw && !f.scroll, f);
   // every tab is the same size, so switching never resizes the window
   const sizes = [];
