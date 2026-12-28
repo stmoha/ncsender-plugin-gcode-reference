@@ -2433,7 +2433,7 @@ export const GCODE_DB = [
   "syntax": "(PLUGIN:<plugin id>:out <output id> <0|1>)",
   "params": {},
   "example": "(PLUGIN:com.community.shellydustextractor:out dust 1)   (dust collector on)\n(... cut ...)\n(PLUGIN:com.community.shellydustextractor:out dust 0)",
-  "tips": "The switch happens when ncSender sends the line - put G4 P0 on the line before to wait for the machine to finish its moves first. Needs ncSender 2.0.246 or later and a plugin that provides outputs, such as Shelly Dust & Vacuum or HA Devices.",
+  "tips": "The switch happens when ncSender sends the line - put G4 P0 on the line before to wait for the machine to finish its moves first. Needs ncSender 2.0.246 or later and a plugin that provides outputs, such as Shelly Dust & Vacuum, Smart Outlets or HA Devices.",
   "keywords": [
    "plugin output",
    "relay",
@@ -2444,7 +2444,10 @@ export const GCODE_DB = [
    "shelly",
    "home assistant",
    "switch",
-   "ncsender"
+   "ncsender",
+   "smart outlets",
+   "meross",
+   "tasmota"
   ]
  },
  {
@@ -2517,7 +2520,7 @@ export const GCODE_DB = [
   "syntax": "#<_x> | #<_y> | #<_z> | #<_a>",
   "params": {},
   "example": "G10 L20 P0 X[#<_x> / 2] Y[#<_y> / 2]   (halve the X and Y readout - centre between two touches)",
-  "tips": "The value is the position when the line is read, after all earlier moves have finished.",
+  "tips": "The value is the position when the line is read, after all earlier moves have finished. #5420, #5421 and #5422 give the same X, Y and Z by number.",
   "keywords": [
    "position",
    "work position",
@@ -3051,6 +3054,38 @@ export const GCODE_DB = [
    "tool offset",
    "tool length",
    "tlo",
+   "parameter",
+   "variable"
+  ]
+ },
+ {
+  "code": "#5420",
+  "aliases": [
+   "#5421",
+   "#5422",
+   "#5423",
+   "#5424",
+   "#5425",
+   "#5426",
+   "#5427",
+   "#5428"
+  ],
+  "name": "Current Position by Number",
+  "category": "params",
+  "modal": null,
+  "desc": "Where the machine is right now in the active work coordinate system, in the program's units: #5420 = X, #5421 = Y, #5422 = Z (#5423 on for A, B, C, U, V, W). The same numbers as #<_x>, #<_y> and #<_z>, under the numbers LinuxCNC uses. Read-only. Handy to remember a spot before a probe move and come back to it.",
+  "syntax": "#5420 | #5421 | #5422",
+  "params": {},
+  "example": "#<x0> = #5420            (remember where X is)\nG38.2 X20 F100           (probe)\nG90 G0 X[#<x0>]          (back to where it started)",
+  "tips": "The value is the position once all earlier moves have finished. ncSender's own hole-centre probing with the ncZeroAir uses #5420 and #5421, which is why ncSender 2.0.270 and later also works them out for Grbl 1.1.",
+  "keywords": [
+   "position",
+   "work position",
+   "current position",
+   "wpos",
+   "where am i",
+   "return",
+   "probe",
    "parameter",
    "variable"
   ]
@@ -6527,7 +6562,7 @@ export const CONTROLLER_SUPPORT = {
   // ---- # parameters ----
   '#<_homed_state>': { grbl: GRBL_NO_PARAM, fluidnc: FNC_NO_PARAM },
   '#<_metric>': { grbl: GRBL_PARAM, fluidnc: Y },
-  '#<_x>': { grbl: GRBL_NO_PARAM, fluidnc: Y },
+  '#<_x>': { grbl: no('Not one of the parameters ncSender works out for Grbl - the line is stopped. Use #5420, #5421 and #5422 instead (ncSender 2.0.270 or later).'), fluidnc: Y },
   '#<_abs_x>': { grbl: GRBL_NO_PARAM, fluidnc: Y },
   '#<_tool_offset>': { grbl: part('ncSender answers $#=_tool_offset, so tool-changer plugins work, but the parameter can\'t be used in an expression - that line is stopped.'), fluidnc: part('Not a FluidNC parameter - ncSender still answers $#=_tool_offset, so tool-changer plugins work.') },
   '#<_current_tool>': { grbl: part('ncSender works out #<_current_tool> only; the others are not available.'), fluidnc: part('#<_current_tool> and #<_selected_tool> work; FluidNC has no tool table, so no pockets or table size.') },
@@ -6549,6 +6584,7 @@ export const CONTROLLER_SUPPORT = {
   '#5221': { grbl: part('ncSender works these out for G54-G59; Grbl has no G59.1-G59.3.'), fluidnc: Y },
   '#5211': { grbl: GRBL_PARAM, fluidnc: Y },
   '#5399': { grbl: no('No controller inputs - ncSender stops M66.'), fluidnc: part('Only with digital inputs (digitalN_pin) set up in config.yaml.') },
+  '#5420': { grbl: ncs('Grbl has no parameters - ncSender 2.0.270 and later waits for the machine to stop, then works out X, Y and Z (#5420-#5422) from its position report; the other axes read 0. A G92 shift or tool length offset is not counted. Older ncSender stops the line.'), fluidnc: Y },
   '#5400': { grbl: part('ncSender works out #5400 (the tool number); the offsets #5401-#5403 are not available.'), fluidnc: Y },
   '#<_nc_last_tlo>': PLUGIN_PARAM, '#<_nc_ref_tlo>': PLUGIN_PARAM, '#<_cur_wcs_z_ofs>': PLUGIN_PARAM,
   '#<return_units>': { grbl: part('#<return_units> works (ncSender keeps it). #<return_spov> is not used - plugins leave the override lines out on Grbl.'), fluidnc: part('#<return_units> works. #<return_spov> is not used - plugins leave the override lines out, as FluidNC has no M51.') },

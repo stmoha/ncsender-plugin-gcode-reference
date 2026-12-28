@@ -1,18 +1,31 @@
-## What's Changed in 2.3.2
+## What's Changed in 2.3.3
 
-### 🔁 RapidChangeATC Air
+The reference has caught up with ncSender 2.0.271 and the 33 other plugins now in the registry.
+
+### 📍 Current position by number: `#5420`, `#5421`, `#5422`
+- **New entry** for the parameters that hold where the machine is right now in X, Y and Z (`#5423` on for the other axes). They are the same numbers as `#<_x>`, `#<_y>` and `#<_z>`, and handy for remembering a spot before a probe move and coming back to it
+- **Grbl 1.1:** ncSender 2.0.270 and later works these out itself, so macros that use them now run there too. The entry says what to expect: X, Y and Z only, and it waits for the machine to stop first
+- **`#<_x>`, `#<_y>`, `#<_z>`** still don't exist on Grbl 1.1; that entry now points you to the numbered ones
+- The G-code Editor explains them wherever they appear in a line
+
+<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/7348c20037fd19732d0b986e89274b16190f0597/.github/release-images/v2.3.3-reference.png" width="720" alt="Reference: the new #5420 entry, with what Grbl 1.1 gets from ncSender">
+
+### 🔌 Smart Outlets
+- **`(PLUGIN:…:out …)`** now names the new Smart Outlets plugin (Shelly, Tasmota, Meross and Home Assistant plugs) among the plugins whose outputs you can switch from a macro or a program
+
+---
+
+## Also new since v2.2.2 (2.3.2, 2.3.1, 2.3.0)
+
+### 🔁 RapidChangeATC Air (2.3.2)
 The new RapidChangeATC Air tool-changer plugin is now covered:
 - **`$TLS`** and **`$SLOT<n>`** say they come from RapidChangeATC Air as well; on that plugin the slot numbers count on through every magazine
 - **`#<_rca_ok>`**, the flag the plugin sets while it checks its wireless tool sensor, is in the Reference and explained in the G-code Editor wherever it appears
 
 <img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/d9d15e0994f79f49fc9e4fddcdb1d493fcd851df/.github/release-images/v2.3.2-reference.png" width="720" alt="Reference: the entries that mention RapidChangeATC Air, with $TLS open">
 
-### 🧾 Quicker updates through the plugin registry
+### 🧾 Quicker updates through the plugin registry (2.3.2)
 - The plugin's code is now laid out in ordinary lines, so ncSender's plugin registry can check each update by itself instead of waiting for a person. The plugin behaves the same.
-
----
-
-## Also new since v2.2.0 (2.3.1, 2.3.0, 2.2.2, 2.2.1)
 
 ### 👀 The G-code Editor opens ready to read, and editing is one tap away (2.3.1)
 The preview map, definitions, problems and outline are there as soon as you open the tab. You no longer have to press Edit to see them.
@@ -95,42 +108,3 @@ On the selected lines, or the whole file. Each tool lists every line it will cha
 - **The plugin fills the screen on every tab**, so switching tabs never resizes the window.
 - **A new title bar**, as in Rotary CAM: the plugin's icon, its version, a link to the manual, and **Close**. Close keeps your place on every tab, and any edits, for next time.
 - **A refreshed icon.**
-
-
-### ⌨️ Arrow keys no longer move the machine by accident (2.2.2)
-ncSender's keyboard jogging (arrow keys for X and Y, Page Up / Page Down for Z, unless you changed them) used to work right through this window, so pressing an arrow key to look through the Reference or a G-code file could move the machine.
-- **Now the jog keys only work on the Explorer tab**, where the jog buttons are. On Reference, G-code, NC Manual and Settings they do nothing.
-- **The Explorer tab says so** at the right of the tab row: "Keyboard jogging on", with the keys that move the machine. If you changed them in ncSender, it shows your keys. On a narrow screen, touch or hover over it to see the keys.
-- **Settings › Controls** next to it closes this window and opens the ncSender page where you can see or change the keys.
-- Pause and Stop keys (`Shift+!` and `Shift+@` unless you changed them) still work on every tab. The Start Job key, Home and probing are held back like the jog keys.
-
-### 🗺️ More room for the Explorer map (2.2.2)
-- **The layer list (Rapid, Feed, Job start …) floats over the left side of the map** in one column, like ncSender's own Laser / Machine / Zones switches, instead of taking a row under it. Tap a layer to hide or show it, as before.
-- **The map now runs the full height of the tab**, so it ends level with the controls beside it.
-- **Fit** keeps the drawing clear of the layer list.
-- **Shorter buttons beside the map:** Start from, Safe Z, Rapid to Point and Trace Outline now take one line each, so more of the controls fit without scrolling. Hover over or touch a button to see what it does.
-
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/07ef55982c916dcbb517062af1d0bb1f80e295f1/.github/release-images/v2.2.2-explorer-landscape.png" width="420" alt="Explorer tab: the keyboard jogging note at the right of the tab row, and the layer list floating over the map">
-
-The reference has caught up with ncSender 2.0.265, the 31 plugins now in the registry and grblHAL build 20261215.
-
-### 📡 Wireless accessories and plugin outputs (2.2.1)
-Three kinds of line that ncSender writes into macros and jobs are now in the Reference, and the G-code tab explains them instead of calling them plain comments:
-- **`(DONGLE:…)`**: a message to a wireless accessory, such as the dust boot or the Wireless I/O box
-- **`(DONGLE_WAIT:…)`**, with `(DONGLE_ELSE)` and `(DONGLE_END)`: wait until the accessory reports back, for example that the dust boot has reached its position
-- **`(PLUGIN:…:out …)`**: switch an output a plugin provides, such as a Wi-Fi relay for the dust collector (ncSender 2.0.246 or later)
-
-<img src="https://raw.githubusercontent.com/stmoha/ncsender-plugin-gcode-reference/3101e32f9bbc7b3c97639da2e27262565ab81d1e/.github/release-images/v2.2.1-gcode.png" width="420" alt="G-code tab: a plugin output line, a dust boot message and a wait, each explained">
-
-### ⚙️ grblHAL: what changed (2.2.1)
-- **`G73` / `G83`**: no more 0.25 s pause at the bottom of every peck (build 20261123)
-- **`(MSG, …)` and other comments**: a badly formed comment now stops the line with error 93 (build 20261129)
-- **`$770` / `$771` laser offset**: the shift now happens on any switch between a laser and a non-laser spindle, and not between two laser-capable outputs (build 20261202)
-- **`$9` / `$709` PWM options**: all four options are listed with their values, including "Disable laser mode capability", which now also decides whether the laser offset applies
-
-### 🧰 Other updates (2.2.1)
-- **`$13` Report in inches**: with grblHAL, ncSender 2.0.253 and later converts inch reports itself, so its readouts stay right with `$13=1`. It does not do this for FluidNC
-- **`M960` / `$683`**: Sienci's ATCi plugin now also runs on the SLB-Lite, where the rack sensor is on a different input
-
-### 🔧 Fixes (2.2.1)
-- **`$772` Laser offset options** now says what its two options are: Keep new position (0) and Update G92 on spindle change (1)

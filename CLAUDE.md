@@ -280,18 +280,20 @@ committed. Never edit them; rebuild after every source change.
 
 ## Open items
 - **Database check, each update:** compare the database with ncSender's source,
-  every plugin repo in the registry and grblHAL core. Last done for 2.3.2
-  (21 Dec 2026, the weekly run) against ncSender v2.0.268 (`main` at bbf5b3d),
-  the 31 other registry plugins as of that day (RapidChangeATC Air is the new
-  one), grblHAL build 20261215 (core bf39ad2, `Plugins_spindle` 0b6b8de, both
-  unchanged), FluidNC `main` at 5ab6bc5 (release still v4.1.1) and the Sienci
-  ATCi plugin at 2cc8fa7 (unchanged).
+  every plugin repo in the registry and grblHAL core. Last done for 2.3.3
+  (28 Dec 2026, the weekly run) against ncSender v2.0.271 (`main` at f0525c1),
+  the 33 other registry plugins as of that day (inlays and Smart Outlets are
+  the new ones), grblHAL build 20261215 (core bf39ad2, `Plugins_spindle`
+  0b6b8de), FluidNC `main` at 5ab6bc5 (release still v4.1.1) and the Sienci
+  ATCi plugin at 2cc8fa7; the last four are unchanged since 15 Dec.
   - All of them are public, so `git clone --depth 1` works without attaching them.
   - ncSender: `src/NcSender.Server/CommandProcessor/` and
     `src/NcSender.Core/Utils/GcodePatterns.cs` (its own `$` commands),
     `Connection/CncEventBridge.cs` (the `(MSG, …)` markers it reads),
     `Protocols/Grbl` and `Protocols/FluidNc` (what each controller gets), and
-    `docs/fluidnc-support.md`. `$` strings under `Pendant/`, `Dongle/` and
+    `docs/fluidnc-support.md`. The parameters ncSender works out for Grbl 1.1
+    are `Get(int number)` and `SystemValue` in `Protocols/Grbl/GrblTranslator.cs`
+    (`#5420`-`#5422` came from there in 2.0.270). `$` strings under `Pendant/`, `Dongle/` and
     `Devices/` (`$OTA`, `$ID`, `$WIRE` …) are the pendant's serial protocol, not
     console commands.
   - Plugins: `commands.js` (`onBeforeCommand`) for `$` commands, M-codes, markers

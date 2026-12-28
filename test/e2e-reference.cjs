@@ -95,6 +95,12 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
   check('$keepout_off: found', r.first === '$keepout_off' && /ATC Zone/.test(r.detail), r.codes.slice(0, 4).join(','));
   r = await lookup(p, '#5063');
   check('#5063 alias -> last probe result', r.first === '#5061' && /Last Probe Result/.test(r.head), r.head);
+  r = await lookup(p, '#5421');
+  check('grbl: #5421 alias -> current position, worked out by ncSender', r.first === '#5420' && /Current Position by Number/.test(r.head) && !/not on this controller/i.test(r.head) && /ncSender 2\.0\.270 and later/.test(r.detail), r.head + ' || ' + r.detail.slice(-300));
+  r = await lookup(p, '#<_x>');
+  check('grbl: #<_x> flagged, points at #5420', r.first === '#<_x>' && /not on this controller/i.test(r.head) && /Use #5420, #5421 and #5422 instead/.test(r.detail), r.head + ' || ' + r.detail.slice(-300));
+  r = await lookup(p, 'smart outlets');
+  check('smart outlets -> plugin output entry', r.codes.includes('(PLUGIN)'), r.codes.slice(0, 5).join(','));
   r = await lookup(p, '#<_homed_state>');
   check('grbl: #<_homed_state> flagged', r.first === '#<_homed_state>' && /not on this controller/i.test(r.head), r.head);
   r = await lookup(p, 'G42');
@@ -225,7 +231,7 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
                   'M66 P0 L3 Q2', 'o100 IF [#5399 EQ -1]', '(MSG, Roughing done)', '#1=[1 / #<_homed_state>] (SBT stop: home the machine first)', 'G42.1 D6.35',
                   '#<_cur_wcs_z_ofs> = #[#<_ofs_idx>]', 'G43.1 Z[#<_nc_last_tlo>]', 'G10 L2 P[#5220] Z[#<_cur_wcs_z_ofs> - #<_nc_ref_tlo>]', 'G[#<return_units>]', 'o7101 IF [#<_nc_lib_ok>]', 'o200 IF [#<_spindle_on> EQ 1 AND #<_coord_system> NE 540]',
                   '(DONGLE:xio:out 2 1)', '(DONGLE_WAIT:autodustboot:pos=0:2:5)', '(DONGLE_ELSE)', '(PLUGIN:com.community.shellydustextractor:out dust 1)',
-                  'o300 IF [#<_rca_ok> EQ 1]', '(DONGLE_WAIT:ncrapidchange:ir=1:0:2:else)'];
+                  'o300 IF [#<_rca_ok> EQ 1]', '(DONGLE_WAIT:ncrapidchange:ir=1:0:2:else)', '#<X0> = #5420', 'G0 X[#<X0>-#5420]'];
   p = await open('grblhal_offline', wrap(buildDialogHTML({ initialTab: 'explain', initialExplain: lines2.join('\n') })));
   await p.waitForTimeout(300);
   const ex2 = await p.evaluate(() => Array.from(document.querySelectorAll('.gref-exline')).map(el => el.textContent));
@@ -255,6 +261,8 @@ function check(name, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + name + 
   check('explain2: plugin output', /Switch a Plugin.s Output/.test(M(22)) && /output "dust" of com\.community\.shellydustextractor on/.test(M(22)), M(22).slice(0, 300));
   check('explain2: RapidChangeATC Air sensor flag', /Tool Sensor Check Passed/.test(M(23)), M(23).slice(0, 300));
   check('explain2: accessory wait with else', /waits up to 2 s for ncrapidchange to report ir = 1/.test(M(24)) && /lines up to \(DONGLE_END\) run if it does not/.test(M(24)), M(24).slice(0, 300));
+  check('explain2: current position by number', /Current Position by Number/.test(M(25)) && !/not valid G-code/.test(M(25)), M(25).slice(0, 300));
+  check('explain2: X[expression with #5420] is an X word', /worked out by the expression/.test(M(26)) && /Current Position by Number/.test(M(26)) && /Rapid Positioning/.test(M(26)), M(26).slice(0, 400));
   check('explain2: nothing flagged on grblHAL', !ex2.some(t => /can.t run|not valid G-code/.test(t)), ex2.filter(t => /can.t run|not valid/.test(t)).join(' || ').slice(0, 300));
   await p.screenshot({ path: require('path').join(OUT, 'hal-explain-markers.png'), fullPage: false });
   check('explain: no page errors', p._errors.length === 0, p._errors.join(' | '));
